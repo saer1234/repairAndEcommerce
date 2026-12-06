@@ -12,6 +12,7 @@ export interface DeliverySettings { deliveryEnabled:boolean; deliveryFee:number;
 export interface CompanyRevenueRange {
  from:string;to:string;currencyCode:string;completedOrders:number;completedRepairs:number;
  productRevenue:number;deliveryFees:number;repairRevenue:number;totalRevenue:number;
+ directCosts:number;grossProfit:number;
 }
 export interface CheckoutAddress {
  fulfillmentMethod:'PICKUP'|'DELIVERY'; deliveryPhone:string; streetAddress:string; city:string; postalCode:string;

@@ -1,0 +1,139 @@
+<section class="page-heading">
+  <div>
+    <p class="sales-eyebrow">WOLF TECH · {{ lang.t('MANUAL SALES') }}</p>
+    <h1>{{ lang.t('Record a sale') }}</h1>
+    <p class="muted">{{ lang.t('Track products sold in person and automatically deduct stock.') }}</p>
+  </div>
+  <a routerLink="/inventory" class="button-link secondary">{{ lang.t('Manage inventory') }}</a>
+</section>
+
+@if (!ctx.managedSelected()) {
+  <p class="muted">{{ lang.t('Choose your company in the workspace selector first.') }}</p>
+} @else if (!ctx.canManage()) {
+  <p class="error" role="alert">{{ lang.t('Only this company owner or manager can record sales.') }}</p>
+} @else {
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (success()) { <p class="success" role="status">{{ success() }}</p> }
+
+  <div class="manual-sales-stats">
+    <div class="metric"><small>{{ lang.t('Recorded sales') }}</small><strong>{{ history().length }}</strong></div>
+    <div class="metric"><small>{{ lang.t('Units sold') }}</small><strong>{{ recordedUnits() }}</strong></div>
+    <div class="metric"><small>{{ lang.t('Recorded sales value') }}</small><strong>{{ recordedTotal() | number:'1.2-2' }} {{ currency() }}</strong></div>
+    <div class="metric"><small>{{ lang.t('Cost of goods sold') }}</small><strong>{{ recordedCosts() | number:'1.2-2' }} {{ currency() }}</strong></div>
+    <div class="metric manual-sales-profit"><small>{{ lang.t('Gross profit') }}</small><strong>{{ recordedProfit() | number:'1.2-2' }} {{ currency() }}</strong></div>
+  </div>
+
+  <div class="manual-sales-grid" [attr.dir]="lang.language()==='ar'?'rtl':'ltr'">
+    <section class="panel manual-sale-form-panel">
+      <div class="panel-heading"><div>
+        <h3>{{ lang.t('New in-person sale') }}</h3>
+        <p class="muted tiny">{{ lang.t('Owner and manager only. Does not create an online order or invoice.') }}</p>
+      </div></div>
+      <form #saleForm="ngForm" (ngSubmit)="recordSale()" novalidate>
+        <label>{{ lang.t('Client name') }} *
+          <input name="customerName" [(ngModel)]="customerName" required maxlength="150"
+                 [placeholder]="lang.t('Enter customer name')" autocomplete="off" />
+        </label>
+        <label>{{ lang.t('Product sold') }} *
+          <select name="itemId" [(ngModel)]="selectedItemId" required>
+            <option [ngValue]="null">{{ lang.t('Select an available product') }}</option>
+            @for (product of availableProducts(); track product.id) {
+              <option [ngValue]="product.id">{{ product.name }} ({{ product.sku }}) — {{ product.stockQuantity }} {{ lang.t('in stock') }}</option>
+            }
+          </select>
+        </label>
+        @if (chosenProduct(); as product) {
+          <div class="sale-product-preview">
+            <span>{{ lang.t('Available quantity') }} <strong>{{ product.stockQuantity }}</strong></span>
+            <span>{{ lang.t('Unit selling price') }} <strong>{{ product.effectivePrice | number:'1.2-2' }} {{ product.currencyCode }}</strong></span>
+            <span>{{ lang.t('Unit cost') }} <strong>{{ product.costPrice | number:'1.2-2' }} {{ product.currencyCode }}</strong></span>
+          </div>
+        }
+        <div class="field-pair">
+          <label>{{ lang.t('Quantity sold') }} *
+            <input type="number" name="quantity" [(ngModel)]="quantity" required min="1" step="1"
+                   [max]="chosenProduct()?.stockQuantity || 2147483647" />
+          </label>
+          <label>{{ lang.t('Purchase date') }}
+            <input type="date" name="purchaseDate" [(ngModel)]="purchaseDate" />
+          </label>
+        </div>
+        <p class="muted tiny">{{ lang.t('Leave the date blank to use today (UTC).') }}</p>
+        @if (chosenProduct()) {
+          <div class="sale-total-stack">
+            <div class="sale-total">
+              <span>{{ lang.t('Estimated sale total') }}</span>
+              <strong>{{ saleTotal() | number:'1.2-2' }} {{ currency() }}</strong>
+            </div>
+            <div class="sale-total sale-total-cost">
+              <span>{{ lang.t('Cost of goods sold') }}</span>
+              <strong>{{ saleCost() | number:'1.2-2' }} {{ currency() }}</strong>
+            </div>
+            <div class="sale-total sale-total-profit">
+              <span>{{ lang.t('Estimated gross profit') }}</span>
+              <strong [class.negative-profit]="saleProfit() < 0">{{ saleProfit() | number:'1.2-2' }} {{ currency() }}</strong>
+            </div>
+          </div>
+        }
+        <button class="primary sale-submit" type="submit" [disabled]="!canSubmit() || saleForm.invalid">
+          {{ saving() ? lang.t('Saving sale…') : lang.t('Record sale and deduct stock') }}
+        </button>
+      </form>
+    </section>
+
+    <section class="panel manual-sale-history">
+      <div class="panel-heading"><div>
+        <h3>{{ lang.t('Sales history') }}</h3>
+        <p class="muted tiny">{{ lang.t('Offline sales entered by your owner or managers.') }}</p>
+      </div>
+        <button type="button" class="secondary" (click)="load()" [disabled]="loading()">{{ lang.t('Refresh') }}</button>
+      </div>
+      <div class="manual-sales-date-range">
+        <strong>{{ lang.t('Date range') }}</strong>
+        <p class="muted tiny">{{ lang.t('Sales totals for the selected period.') }}</p>
+        <div class="field-pair">
+          <label>{{ lang.t('From') }}
+            <input type="date" name="saleDateFrom" [(ngModel)]="dateFrom" />
+          </label>
+          <label>{{ lang.t('To') }}
+            <input type="date" name="saleDateTo" [(ngModel)]="dateTo" />
+          </label>
+        </div>
+        <div class="manual-sales-date-actions">
+          <button type="button" class="secondary" (click)="applyDateRange()" [disabled]="dateLoading()">{{ lang.t('Apply range') }}</button>
+          <button type="button" class="secondary" (click)="showAllDates()" [disabled]="dateLoading()">{{ lang.t('All dates') }}</button>
+        </div>
+        @if (dateError()) { <p class="error" role="alert">{{ dateError() }}</p> }
+      </div>
+      <label>{{ lang.t('Search sales') }}
+        <input type="search" name="search" [(ngModel)]="search" [placeholder]="lang.t('Customer, product, SKU or sale number')" />
+      </label>
+      @if (dateLoading()) { <p class="muted" role="status">{{ lang.t('Loading…') }}</p> }
+      @else if (!filteredHistory().length) { <p class="muted">{{ lang.t('No sales match your search.') }}</p> }
+      @else {
+        <div class="table-scroll manual-sales-table">
+          <table>
+            <thead><tr>
+              <th>{{ lang.t('Date') }}</th><th>{{ lang.t('Client name') }}</th>
+              <th>{{ lang.t('Product') }}</th><th>{{ lang.t('Quantity') }}</th><th>{{ lang.t('Total') }}</th>
+              <th>{{ lang.t('Cost of goods sold') }}</th><th>{{ lang.t('Gross profit') }}</th>
+            </tr></thead>
+            <tbody>
+              @for (sale of filteredHistory(); track sale.id) {
+                <tr>
+                  <td>{{ sale.purchaseDate }}<small class="muted sale-record-id">#{{ sale.id }}</small></td>
+                  <td><strong>{{ sale.customerName }}</strong></td>
+                  <td>{{ sale.itemName }}<small class="muted sale-record-id">{{ sale.itemSku }}</small></td>
+                  <td>{{ sale.quantity }}</td>
+                  <td><strong>{{ sale.totalSellingPrice | number:'1.2-2' }}</strong> {{ sale.currencyCode }}</td>
+                  <td>{{ sale.totalCostPrice | number:'1.2-2' }} {{ sale.currencyCode }}</td>
+                  <td><strong [class.negative-profit]="sale.grossProfit < 0">{{ sale.grossProfit | number:'1.2-2' }}</strong> {{ sale.currencyCode }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+}

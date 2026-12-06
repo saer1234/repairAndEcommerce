@@ -5,6 +5,8 @@ import com.repairmanagement.repairproject.inventory.InventoryAccess;
 import com.repairmanagement.repairproject.order.*;
 import com.repairmanagement.repairproject.repair.*;
 import com.repairmanagement.repairproject.user.*;
+import com.repairmanagement.repairproject.sales.ManualSaleRepository;
+import com.repairmanagement.repairproject.sales.ManualSale;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
@@ -19,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class FinanceService {
     private static final BigDecimal ZERO=new BigDecimal("0.00");
     private final InventoryAccess access;
+    private final ManualSaleRepository manualSales;
     private final UserService userService;
     private final CompanyRepository companies;
     private final CustomerOrderRepository orders;
@@ -39,11 +42,13 @@ public class FinanceService {
         RepairPartRepository repairParts,InvoiceRepository invoices,InvoiceLineRepository invoiceLines,
         PaymentRepository payments,ExpenseRepository expenses,PlatformFeeRepository fees,
         OrderService orderService,RepairService repairService,
-        com.repairmanagement.repairproject.whish.WhishTransferService whishService){
+        com.repairmanagement.repairproject.whish.WhishTransferService whishService,
+        ManualSaleRepository manualSales){
         this.access=access;this.userService=userService;this.companies=companies;this.orders=orders;
         this.orderItems=orderItems;this.repairs=repairs;this.repairParts=repairParts;this.invoices=invoices;
         this.invoiceLines=invoiceLines;this.payments=payments;this.expenses=expenses;this.fees=fees;
         this.orderService=orderService;this.repairService=repairService;this.whishService=whishService;
+        this.manualSales=manualSales;
     }
 
     @Transactional
@@ -203,8 +208,15 @@ public class FinanceService {
         SalesSummaryView sales=orderService.salesSummary(companyId,email);
         RepairProfitSummaryView repair=repairService.profitSummary(companyId,email);
         BigDecimal repairRevenue=repair.laborRevenue().add(repair.partsRevenue());
-        BigDecimal costs=sales.costOfGoodsSold().add(repair.laborCost()).add(repair.partsCost());
-        BigDecimal gross=sales.completedSalesRevenue().add(repairRevenue).subtract(costs);
+        BigDecimal manualRevenue=ZERO,manualCost=ZERO;
+        for (ManualSale recorded:manualSales.findByCompany_IdOrderByPurchaseDateDescIdDesc(companyId)) {
+            BigDecimal qty=BigDecimal.valueOf(recorded.getQuantity());
+            manualRevenue=manualRevenue.add(recorded.getUnitSellingPrice().multiply(qty));
+            manualCost=manualCost.add(recorded.getUnitCostPrice().multiply(qty));
+        }
+        BigDecimal productRevenue=sales.completedSalesRevenue().add(manualRevenue);
+        BigDecimal costs=sales.costOfGoodsSold().add(manualCost).add(repair.laborCost()).add(repair.partsCost());
+        BigDecimal gross=productRevenue.add(repairRevenue).subtract(costs);
         BigDecimal operating=expenses.findByCompany_IdOrderByExpenseDateDescIdDesc(companyId).stream()
            .map(Expense::getAmount).reduce(ZERO,BigDecimal::add);
         BigDecimal companyFees=fees.findByCompany_Id(companyId).stream().filter(f->f.getStatus()==FeeStatus.EARNED)
@@ -220,7 +232,7 @@ public class FinanceService {
             }
             outstanding=outstanding.add(i.getTotalAmount().subtract(paid));
         }
-        return new CompanyFinanceView(companyId,c.getCurrencyCode(),sales.completedSalesRevenue(),repairRevenue,
+        return new CompanyFinanceView(companyId,c.getCurrencyCode(),productRevenue,repairRevenue,
              costs,gross,operating,companyFees,gross.subtract(operating).subtract(companyFees),
              collected,taxCollected,outstanding);
     }

@@ -177,6 +177,12 @@
           <span>Manage My Store</span>
         </a>
       }
+      @if (context.canManage()) {
+        <a routerLink="/manual-sales" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(false)">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM7 9h10M7 13h5M15 13h2M7 17h10"/></svg>
+          <span>{{lang.t('Record a sale')}}</span>
+        </a>
+      }
       @if (auth.signedIn()) {
       <p class="nav-section-title">REPAIRS</p>
       <a routerLink="/repairs" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu(false)">

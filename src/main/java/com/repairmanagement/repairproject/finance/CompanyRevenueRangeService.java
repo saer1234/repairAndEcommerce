@@ -2,6 +2,8 @@ package com.repairmanagement.repairproject.finance;
 import com.repairmanagement.repairproject.inventory.InventoryAccess;
 import com.repairmanagement.repairproject.order.*;
 import com.repairmanagement.repairproject.repair.*;
+import com.repairmanagement.repairproject.sales.ManualSale;
+import com.repairmanagement.repairproject.sales.ManualSaleRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -13,13 +15,16 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CompanyRevenueRangeService {
     private final InventoryAccess access;
+    private final ManualSaleRepository manualSales;
     private final CustomerOrderRepository orders;
     private final OrderItemRepository orderItems;
     private final RepairRequestRepository repairs;
     private final RepairPartRepository parts;
     public CompanyRevenueRangeService(InventoryAccess access, CustomerOrderRepository orders,
-       OrderItemRepository orderItems, RepairRequestRepository repairs, RepairPartRepository parts) {
+       OrderItemRepository orderItems, RepairRequestRepository repairs, RepairPartRepository parts,
+       ManualSaleRepository manualSales) {
         this.access=access; this.orders=orders; this.orderItems=orderItems; this.repairs=repairs; this.parts=parts;
+        this.manualSales=manualSales;
     }
     @Transactional(readOnly=true)
     public CompanyRevenueRangeView report(Long companyId, LocalDate from, LocalDate to, String email) {
@@ -33,19 +38,37 @@ public class CompanyRevenueRangeService {
         var completed=orders.findByCompany_IdAndStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThan(
             companyId,OrderStatus.COMPLETED,start,end);
         BigDecimal product=BigDecimal.ZERO, delivery=BigDecimal.ZERO, repair=BigDecimal.ZERO;
+        BigDecimal productCosts=BigDecimal.ZERO, repairCosts=BigDecimal.ZERO;
         for (CustomerOrder o:completed) {
             delivery=delivery.add(o.getDeliveryFee());
-            for (OrderItem i:orderItems.findByOrder_IdOrderByIdAsc(o.getId()))
-                product=product.add(i.getUnitSellingPrice().multiply(BigDecimal.valueOf(i.getQuantity())));
+            for (OrderItem i:orderItems.findByOrder_IdOrderByIdAsc(o.getId())) {
+                BigDecimal quantity=BigDecimal.valueOf(i.getQuantity());
+                product=product.add(i.getUnitSellingPrice().multiply(quantity));
+                productCosts=productCosts.add(i.getUnitCostPrice().multiply(quantity));
+            }
+        }
+        for (ManualSale sale:manualSales.findByCompany_IdAndPurchaseDateBetween(companyId,from,to)) {
+            BigDecimal quantity=BigDecimal.valueOf(sale.getQuantity());
+            product=product.add(sale.getUnitSellingPrice().multiply(quantity));
+            productCosts=productCosts.add(sale.getUnitCostPrice().multiply(quantity));
         }
         var completedRepairs=repairs.findByCompany_IdAndStatusInAndCompletedAtGreaterThanEqualAndCompletedAtLessThan(
             companyId,List.of(RepairStatus.COMPLETED,RepairStatus.DELIVERED),start,end);
         for (RepairRequest r:completedRepairs) {
             repair=repair.add(r.getLaborCharge());
-            for (RepairPart part:parts.findByRepair_IdOrderByIdAsc(r.getId()))
-                repair=repair.add(part.getUnitSellingPrice().multiply(BigDecimal.valueOf(part.getQuantity())));
+            repairCosts=repairCosts.add(r.getLaborCost());
+            for (RepairPart part:parts.findByRepair_IdOrderByIdAsc(r.getId())) {
+                BigDecimal quantity=BigDecimal.valueOf(part.getQuantity());
+                repair=repair.add(part.getUnitSellingPrice().multiply(quantity));
+                repairCosts=repairCosts.add(part.getUnitCostPrice().multiply(quantity));
+            }
         }
+        BigDecimal directCosts=productCosts.add(repairCosts);
+        // Gross profit matches the overview definition: exclude delivery fees (delivery costs
+        // are not captured), taxes, operating costs, and payment/platform fees.
+        BigDecimal grossProfit=product.add(repair).subtract(directCosts);
         return new CompanyRevenueRangeView(from,to,access.requireActiveCompany(companyId).getCurrencyCode(),
-            completed.size(),completedRepairs.size(),product,delivery,repair,product.add(delivery).add(repair));
+            completed.size(),completedRepairs.size(),product,delivery,repair,
+            product.add(delivery).add(repair),directCosts,grossProfit);
     }
 }

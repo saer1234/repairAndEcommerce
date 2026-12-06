@@ -1,0 +1,24 @@
+package com.repairmanagement.repairproject.sales;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+public record ManualSaleView(Long id, Long itemId, String customerName, String itemName,
+    String itemSku, int quantity, LocalDate purchaseDate, BigDecimal unitSellingPrice,
+    BigDecimal totalSellingPrice, BigDecimal unitCostPrice, BigDecimal totalCostPrice,
+    BigDecimal grossProfit, String currencyCode,
+    Long recordedByUserId, LocalDateTime recordedAt) {
+
+    public static ManualSaleView of(ManualSale sale) {
+        return new ManualSaleView(sale.getId(), sale.getItem().getId(), sale.getCustomerName(),
+            sale.getItemNameSnapshot(), sale.getItemSkuSnapshot(), sale.getQuantity(),
+            sale.getPurchaseDate(), sale.getUnitSellingPrice(),
+            sale.getUnitSellingPrice().multiply(BigDecimal.valueOf(sale.getQuantity())),
+            sale.getUnitCostPrice(),
+            sale.getUnitCostPrice().multiply(BigDecimal.valueOf(sale.getQuantity())),
+            sale.getUnitSellingPrice().subtract(sale.getUnitCostPrice()).multiply(BigDecimal.valueOf(sale.getQuantity())),
+            sale.getCurrencyCode(),
+            sale.getRecordedBy().getId(), sale.getRecordedAt());
+    }
+}

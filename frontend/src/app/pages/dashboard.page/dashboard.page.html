@@ -15,18 +15,21 @@
   @if(!platform().length && !loading()){<p class="muted">No platform fees or expenses recorded yet.</p>}
 }
 @if(selectedRole()==='OWNER'||selectedRole()==='MANAGER'){
- <section class="panel"><h3>Revenue by date range</h3>
- <p class="muted tiny">Completed sales and repairs by UTC completion date; not the same as cash received or net profit.</p>
- <div class="field-pair"><label>From <input type="date" [(ngModel)]="rangeFrom" /></label>
- <label>To <input type="date" [(ngModel)]="rangeTo" /></label></div>
- <button type="button" class="secondary" (click)="loadRevenueRange()" [disabled]="rangeBusy()">{{rangeBusy()?'Loading…':'Apply range'}}</button>
+ <section class="panel" [attr.dir]="lang.language()==='ar'?'rtl':'ltr'"><h3>{{lang.t('Revenue by date range')}}</h3>
+ <p class="muted tiny">{{lang.t('Completed sales and repairs by UTC completion date; not the same as cash received or net profit.')}}</p>
+ <div class="field-pair"><label>{{lang.t('From')}} <input type="date" [(ngModel)]="rangeFrom" /></label>
+ <label>{{lang.t('To')}} <input type="date" [(ngModel)]="rangeTo" /></label></div>
+ <button type="button" class="secondary" (click)="loadRevenueRange()" [disabled]="rangeBusy()">{{rangeBusy()?lang.t('Loading…'):lang.t('Apply range')}}</button>
  @if(rangeError()){<p class="error" role="alert">{{rangeError()}}</p>}
  @if(range();as r){<div class="metrics">
-  <div class="metric"><small>Products</small><strong>{{r.productRevenue | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
-  <div class="metric"><small>Delivery fees</small><strong>{{r.deliveryFees | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
-  <div class="metric"><small>Completed repairs</small><strong>{{r.repairRevenue | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
-  <div class="metric"><small>Total recognized revenue</small><strong>{{r.totalRevenue | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
- </div><p class="muted tiny">{{r.completedOrders}} completed orders · {{r.completedRepairs}} completed repairs</p>}
+  <div class="metric"><small>{{lang.t('Products')}}</small><strong>{{r.productRevenue | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
+  <div class="metric"><small>{{lang.t('Delivery fees')}}</small><strong>{{r.deliveryFees | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
+  <div class="metric"><small>{{lang.t('Completed repairs')}}</small><strong>{{r.repairRevenue | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
+  <div class="metric"><small>{{lang.t('Total recognized revenue')}}</small><strong>{{r.totalRevenue | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
+  <div class="metric"><small>{{lang.t('Direct costs')}}</small><strong>{{r.directCosts | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
+  <div class="metric"><small>{{lang.t('Gross profit')}}</small><strong>{{r.grossProfit | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
+ </div><p class="muted tiny">{{r.completedOrders}} {{lang.t('completed orders')}} · {{r.completedRepairs}} {{lang.t('completed repairs')}}</p>
+ <p class="muted tiny">{{lang.t('Gross profit excludes delivery fees, operating expenses, platform fees and taxes.')}}</p>}
  </section>
  <h3>Company manager · {{ctx.managedCompany()?.name}}</h3>
  @if(finance(); as f){

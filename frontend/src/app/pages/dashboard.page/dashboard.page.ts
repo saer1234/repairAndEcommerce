@@ -7,6 +7,7 @@ import { Finance, Inventory, PlatformFinance, Repair, Order } from  "../../core/
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CompanyRevenueRange } from '../../core/models/model';
+import { StoreLanguageService } from '../../core/services/store-language.service';
 
 @Component({
   imports: [DecimalPipe,FormsModule],
@@ -16,6 +17,7 @@ import { CompanyRevenueRange } from '../../core/models/model';
 })
 export class DashboardPage implements OnInit{
 auth=inject(AuthService);ctx=inject(CompanyContext);private api=inject(Api);
+ lang=inject(StoreLanguageService);
  error=signal('');loading=signal(false);finance=signal<Finance|null>(null);
  inventory=signal<Inventory|null>(null);platform=signal<PlatformFinance[]>([]);
  repairs=signal<Repair[]>([]);orders=signal<Order[]>([]);stockCount=signal(0);

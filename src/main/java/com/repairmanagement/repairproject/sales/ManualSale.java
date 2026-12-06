@@ -1,0 +1,92 @@
+package com.repairmanagement.repairproject.sales;
+
+import com.repairmanagement.repairproject.company.Company;
+import com.repairmanagement.repairproject.inventory.Item;
+import com.repairmanagement.repairproject.user.User;
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+
+/** A staff-entered in-person sale; independent of the online order/checkout workflow. */
+@Entity
+@Table(name = "manual_sales")
+public class ManualSale {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "company_id", nullable = false)
+    private Company company;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "item_id", nullable = false)
+    private Item item;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "recorded_by_user_id", nullable = false)
+    private User recordedBy;
+
+    @Column(name = "customer_name", nullable = false, length = 150)
+    private String customerName;
+
+    @Column(name = "item_name_snapshot", nullable = false, length = 180)
+    private String itemNameSnapshot;
+
+    @Column(name = "item_sku_snapshot", nullable = false, length = 90)
+    private String itemSkuSnapshot;
+
+    @Column(name = "quantity", nullable = false)
+    private int quantity;
+
+    @Column(name = "unit_selling_price", nullable = false, precision = 12, scale = 2)
+    private BigDecimal unitSellingPrice;
+
+    @Column(name = "unit_cost_price", nullable = false, precision = 12, scale = 2)
+    private BigDecimal unitCostPrice;
+
+    @Column(name = "currency_code", nullable = false, length = 3)
+    private String currencyCode;
+
+    @Column(name = "purchase_date", nullable = false)
+    private LocalDate purchaseDate;
+
+    @Column(name = "recorded_at", nullable = false)
+    private LocalDateTime recordedAt;
+
+    protected ManualSale() {}
+
+    public ManualSale(Company company, Item item, User recordedBy, String customerName,
+                      int quantity, LocalDate purchaseDate) {
+        this.company = company;
+        this.item = item;
+        this.recordedBy = recordedBy;
+        this.customerName = customerName;
+        this.itemNameSnapshot = item.getName();
+        this.itemSkuSnapshot = item.getSku();
+        this.quantity = quantity;
+        this.unitSellingPrice = item.getEffectiveSellingPrice();
+        this.unitCostPrice = item.getCostPrice();
+        this.currencyCode = company.getCurrencyCode();
+        this.purchaseDate = purchaseDate;
+    }
+
+    @PrePersist
+    void onCreate() { recordedAt = LocalDateTime.now(ZoneOffset.UTC); }
+
+    public Long getId() { return id; }
+    public Company getCompany() { return company; }
+    public Item getItem() { return item; }
+    public User getRecordedBy() { return recordedBy; }
+    public String getCustomerName() { return customerName; }
+    public String getItemNameSnapshot() { return itemNameSnapshot; }
+    public String getItemSkuSnapshot() { return itemSkuSnapshot; }
+    public int getQuantity() { return quantity; }
+    public BigDecimal getUnitSellingPrice() { return unitSellingPrice; }
+    public BigDecimal getUnitCostPrice() { return unitCostPrice; }
+    public String getCurrencyCode() { return currencyCode; }
+    public LocalDate getPurchaseDate() { return purchaseDate; }
+    public LocalDateTime getRecordedAt() { return recordedAt; }
+}

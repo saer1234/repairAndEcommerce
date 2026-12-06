@@ -4,4 +4,5 @@ import java.time.LocalDate;
 public record CompanyRevenueRangeView(
     LocalDate from, LocalDate to, String currencyCode, long completedOrders,
     long completedRepairs, BigDecimal productRevenue, BigDecimal deliveryFees,
-    BigDecimal repairRevenue, BigDecimal totalRevenue) {}
+    BigDecimal repairRevenue, BigDecimal totalRevenue,
+    BigDecimal directCosts, BigDecimal grossProfit) {}

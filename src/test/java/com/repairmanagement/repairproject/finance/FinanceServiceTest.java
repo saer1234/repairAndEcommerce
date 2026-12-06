@@ -5,6 +5,7 @@ import com.repairmanagement.repairproject.inventory.InventoryAccess;
 import com.repairmanagement.repairproject.order.*;
 import com.repairmanagement.repairproject.repair.*;
 import com.repairmanagement.repairproject.user.*;
+import com.repairmanagement.repairproject.sales.*;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,7 @@ import static org.mockito.Mockito.*;
 
 class FinanceServiceTest {
     FinanceService finance;
+    ManualSaleRepository manualSales = mock(ManualSaleRepository.class);
     InventoryAccess access = mock(InventoryAccess.class);
     UserService users = mock(UserService.class);
     CompanyRepository companies = mock(CompanyRepository.class);
@@ -39,7 +41,7 @@ class FinanceServiceTest {
 
     @BeforeEach void setup() {
         finance = new FinanceService(access, users, companies, orders, orderItems, repairs,
-            parts, invoices, lines, payments, expenses, fees, orderService, repairService, whishService);
+            parts, invoices, lines, payments, expenses, fees, orderService, repairService, whishService, manualSales);
         company = new Company("Repair Co", null, null, null, "EUR");
         ReflectionTestUtils.setField(company, "id", 1L);
         manager = new User("Manager", "manager@demo.test", "hash", null);
@@ -146,6 +148,7 @@ class FinanceServiceTest {
             new Expense(company,"RENT",null,new BigDecimal("20.00"),"EUR",
                 java.time.LocalDate.now(),manager)));
         when(fees.findByCompany_Id(1L)).thenReturn(List.of());
+        when(manualSales.findByCompany_IdOrderByPurchaseDateDescIdDesc(1L)).thenReturn(List.of());
         when(invoices.findByCompany_IdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
         CompanyFinanceView summary=finance.companyOverview(1L,"manager@demo.test");
         assertEquals(0,new BigDecimal("155.00").compareTo(summary.grossProfit()));
@@ -153,6 +156,26 @@ class FinanceServiceTest {
         assertEquals(0,BigDecimal.ZERO.compareTo(summary.cashCollectedIncludingTax()));
     }
 
+
+    @Test void manualSaleCountsAsRevenueButNotConfirmedCash() {
+        when(orderService.salesSummary(1L,"manager@demo.test"))
+            .thenReturn(new SalesSummaryView(1L,"EUR",0,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO));
+        when(repairService.profitSummary(1L,"manager@demo.test"))
+            .thenReturn(new RepairProfitSummaryView(1L,"EUR",0,BigDecimal.ZERO,
+                BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO));
+        var product = new com.repairmanagement.repairproject.inventory.Item(company,"TEST","Screen",null,
+            new BigDecimal("15.00"),new BigDecimal("50.00"),10);
+        var walkIn = new ManualSale(company,product,manager,"Walk-in buyer",2,java.time.LocalDate.now());
+        when(manualSales.findByCompany_IdOrderByPurchaseDateDescIdDesc(1L)).thenReturn(List.of(walkIn));
+        when(expenses.findByCompany_IdOrderByExpenseDateDescIdDesc(1L)).thenReturn(List.of());
+        when(fees.findByCompany_Id(1L)).thenReturn(List.of());
+        when(invoices.findByCompany_IdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        CompanyFinanceView summary=finance.companyOverview(1L,"manager@demo.test");
+        assertEquals(0,new BigDecimal("100.00").compareTo(summary.completedSalesRevenue()));
+        assertEquals(0,new BigDecimal("30.00").compareTo(summary.directCosts()));
+        assertEquals(0,new BigDecimal("70.00").compareTo(summary.grossProfit()));
+        assertEquals(0,BigDecimal.ZERO.compareTo(summary.cashCollectedIncludingTax()));
+    }
 
     @Test void createsInvoiceUsingHistoricalOrderPriceSnapshot() {
         CustomerOrder order = new CustomerOrder(company, customer, "ORD-10", new BigDecimal("160.00"));

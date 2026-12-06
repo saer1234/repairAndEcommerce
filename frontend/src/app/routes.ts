@@ -13,6 +13,7 @@ import { DashboardPage } from './pages/dashboard.page/dashboard.page';
 import { ShopPage } from './pages/shop.page/shop.page';
 import { OrdersPage } from './pages/orders.page/orders.page';
 import { InventoryPage } from './pages/inventory.page/inventory.page';
+import { ManualSalesPage } from './pages/manual-sales.page/manual-sales.page';
 import { RepairPage } from './pages/repair.page/repair.page';
 import { RepairTrackingPage } from './pages/repair-tracking.page/repair-tracking.page';
 import { RepairWorkspacePage } from './pages/repair-workspace.page/repair-workspace.page';
@@ -32,6 +33,7 @@ export const routes:Routes=[
    {path:'about-settings',component:AboutSettingsPage},
    {path:'orders',component:OrdersPage},
    {path:'inventory',component:InventoryPage},
+   {path:'manual-sales',component:ManualSalesPage},
    {path:'repairs',component:RepairPage},
    {path:'track-repairs',component:RepairTrackingPage},
    {path:'repair-workspace',component:RepairWorkspacePage},

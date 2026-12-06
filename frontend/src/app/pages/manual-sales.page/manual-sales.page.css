@@ -1,0 +1,33 @@
+.sales-eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.12em;color:#2563eb;margin:0 0 8px}
+.manual-sales-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+.manual-sales-stats .metric{padding:16px 20px}.manual-sales-stats strong{font-size:1.3rem}
+.manual-sales-grid{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(0,1.55fr);gap:18px;align-items:start}
+.manual-sales-grid .panel{margin:0}.manual-sale-form-panel{border-top:4px solid #2269d2}
+.manual-sale-form-panel form>label{margin-bottom:17px}.manual-sale-form-panel select{margin-top:6px}
+.sale-product-preview{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;border:1px solid #dce8fa;background:#f4f8ff;border-radius:11px;padding:13px;margin:0 0 16px;font-size:.83rem}
+.sale-product-preview strong{margin-inline-start:5px;color:#174d9b}
+.sale-total{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#eaf3ff;border-radius:11px;padding:17px;margin:16px 0 20px}
+.sale-total strong{font-size:1.2rem;color:#1957b0}.sale-submit{width:100%}
+.sale-record-id{display:block;margin-top:4px;font-size:.75rem}
+.manual-sales-table table{min-width:580px}.manual-sales-table td{vertical-align:top}
+.manual-sale-history input[type=search]{margin-top:6px}
+@media(max-width:1050px){.manual-sales-grid{grid-template-columns:1fr}}
+@media(max-width:630px){.manual-sales-stats{grid-template-columns:1fr}.manual-sales-stats .metric{padding:13px 16px}}
+
+.manual-sales-profit strong{color:#18754b}
+.manual-sales-date-range{margin:14px 0 18px;padding:16px;background:#f5f8fd;border:1px solid #dce5f1;border-radius:12px}
+.manual-sales-date-range>strong{display:block;margin-bottom:4px}
+.manual-sales-date-range .field-pair{margin:12px 0}
+.manual-sales-date-range input{width:100%;min-width:0}
+.manual-sales-date-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sale-total-stack{margin:16px 0 20px;border:1px solid #dce8fa;border-radius:11px;overflow:hidden}
+.sale-total-stack .sale-total{margin:0;border-radius:0;padding:11px 16px}
+.sale-total-stack .sale-total+.sale-total{border-top:1px solid #dce8fa}
+.sale-total-stack .sale-total-cost{background:#f8fafc}
+.sale-total-stack .sale-total-cost strong{font-size:1rem;color:#475569}
+.sale-total-stack .sale-total-profit{background:#eaf9f0}
+.sale-total-stack .sale-total-profit strong{color:#18754b}
+.negative-profit{color:#b42318}
+.manual-sales-table table{min-width:770px}
+
+.sale-total-stack .sale-total-profit strong.negative-profit{color:#b42318}
