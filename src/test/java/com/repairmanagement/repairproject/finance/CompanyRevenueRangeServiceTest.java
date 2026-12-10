@@ -58,6 +58,8 @@ class CompanyRevenueRangeServiceTest {
     assertEquals(new BigDecimal("250.00"),result.totalRevenue());
     assertEquals(new BigDecimal("84.00"),result.directCosts()); // 40 online + 20 walk-in + 12 labor + 12 repair parts
     assertEquals(new BigDecimal("156.00"),result.grossProfit()); // excludes 10 delivery fees
+    assertEquals(new BigDecimal("80.00"), result.unconfirmedManualSales());
+    assertEquals(BigDecimal.ZERO, result.unpaidManualSales());
     verify(access).requireManager(1L,"manager@example.com");
   }
 }

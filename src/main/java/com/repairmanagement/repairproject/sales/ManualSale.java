@@ -32,6 +32,11 @@ public class ManualSale {
     @Column(name = "customer_name", nullable = false, length = 150)
     private String customerName;
 
+    /** Optional registered customer. The name snapshot remains stable if their profile changes. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_user_id")
+    private User customerUser;
+
     @Column(name = "item_name_snapshot", nullable = false, length = 180)
     private String itemNameSnapshot;
 
@@ -56,10 +61,34 @@ public class ManualSale {
     @Column(name = "recorded_at", nullable = false)
     private LocalDateTime recordedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 16)
+    private ManualSalePaymentStatus paymentStatus = ManualSalePaymentStatus.UNKNOWN;
+
+    @Column(name = "paid_at")
+    private LocalDateTime paidAt;
+
     protected ManualSale() {}
 
     public ManualSale(Company company, Item item, User recordedBy, String customerName,
                       int quantity, LocalDate purchaseDate) {
+        this(company, item, recordedBy, customerName, null, quantity, purchaseDate);
+    }
+
+    public ManualSale(Company company, Item item, User recordedBy, String customerName,
+                      User customerUser, int quantity, LocalDate purchaseDate) {
+        this(company, item, recordedBy, customerName, customerUser, quantity, purchaseDate,
+            ManualSalePaymentStatus.UNKNOWN);
+    }
+
+    public ManualSale(Company company, Item item, User recordedBy, String customerName,
+                      User customerUser, int quantity, LocalDate purchaseDate,
+                      ManualSalePaymentStatus paymentStatus) {
+        this.customerUser = customerUser;
+        this.paymentStatus = java.util.Objects.requireNonNull(paymentStatus, "paymentStatus");
+        if (paymentStatus == ManualSalePaymentStatus.PAID) {
+            paidAt = LocalDateTime.now(ZoneOffset.UTC);
+        }
         this.company = company;
         this.item = item;
         this.recordedBy = recordedBy;
@@ -81,6 +110,7 @@ public class ManualSale {
     public Item getItem() { return item; }
     public User getRecordedBy() { return recordedBy; }
     public String getCustomerName() { return customerName; }
+    public User getCustomerUser() { return customerUser; }
     public String getItemNameSnapshot() { return itemNameSnapshot; }
     public String getItemSkuSnapshot() { return itemSkuSnapshot; }
     public int getQuantity() { return quantity; }
@@ -89,4 +119,15 @@ public class ManualSale {
     public String getCurrencyCode() { return currencyCode; }
     public LocalDate getPurchaseDate() { return purchaseDate; }
     public LocalDateTime getRecordedAt() { return recordedAt; }
+    public ManualSalePaymentStatus getPaymentStatus() { return paymentStatus; }
+    public LocalDateTime getPaidAt() { return paidAt; }
+
+    /** One-way settlement: a sale can be collected once, without changing inventory. */
+    public void markPaid() {
+        if (paymentStatus == ManualSalePaymentStatus.PAID) {
+            throw new IllegalStateException("Sale is already marked paid");
+        }
+        paymentStatus = ManualSalePaymentStatus.PAID;
+        paidAt = LocalDateTime.now(ZoneOffset.UTC);
+    }
 }

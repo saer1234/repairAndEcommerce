@@ -18,10 +18,17 @@ interface SaleProduct {
   currencyCode: string;
 }
 
+interface RegisteredCustomer {
+  id: number;
+  fullName: string;
+  email: string;
+}
+
 interface ManualSale {
   id: number;
   itemId: number;
   customerName: string;
+  customerUserId: number | null;
   itemName: string;
   itemSku: string;
   quantity: number;
@@ -33,6 +40,8 @@ interface ManualSale {
   grossProfit: number;
   currencyCode: string;
   recordedAt: string;
+  paymentStatus: 'PAID' | 'UNPAID' | 'UNKNOWN';
+  paidAt: string | null;
 }
 
 @Component({
@@ -53,9 +62,19 @@ export class ManualSalesPage {
   readonly success = signal('');
 
   customerName = '';
+  customerMode: 'unregistered' | 'registered' = 'unregistered';
+  registeredSearch = '';
+  selectedCustomerUserId: number | null = null;
+  readonly registeredResults = signal<RegisteredCustomer[]>([]);
+  readonly registeredLoading = signal(false);
+  readonly registeredSearchError = signal('');
+  private registeredRequest = 0;
+  private customerSelectionCompanyId: number | null = null;
   selectedItemId: number | null = null;
   quantity: number | null = 1;
   purchaseDate = ''; // Blank = the backend's current UTC date.
+  paymentStatus: '' | 'PAID' | 'UNPAID' = ''; // Require explicit confirmation.
+  readonly settlingId = signal<number | null>(null);
   search = '';
   // Date inputs use ISO UTC dates, matching the backend's purchase-date convention.
   private readonly today = new Date().toISOString().slice(0, 10);
@@ -72,8 +91,17 @@ export class ManualSalesPage {
     effect(() => {
       const companyId = this.ctx.managedSelected();
       const permitted = this.ctx.canManage();
+      if (this.customerSelectionCompanyId !== companyId) {
+        this.customerSelectionCompanyId = companyId;
+        this.customerName = '';
+        this.clearCustomerSearch();
+      }
       if (companyId && permitted) this.load(companyId);
-      else { this.products.set([]); this.history.set([]); this.selectedItemId = null; ++this.historyRequest; this.historyCompanyId = null; }
+      else {
+        this.products.set([]); this.history.set([]); this.selectedItemId = null;
+        ++this.historyRequest; this.historyCompanyId = null;
+        this.clearCustomerSearch();
+      }
     });
   }
 
@@ -84,12 +112,63 @@ export class ManualSalesPage {
   availableProducts(): SaleProduct[] {
     return this.products().filter(p => p.active && p.stockQuantity > 0);
   }
+  onCustomerModeChange(): void {
+    this.customerName = '';
+    this.clearCustomerSearch();
+    this.error.set('');
+  }
+  clearCustomerSearch(): void {
+    ++this.registeredRequest;
+    this.registeredResults.set([]);
+    this.registeredLoading.set(false);
+    this.registeredSearchError.set('');
+    this.registeredSearch = '';
+    this.selectedCustomerUserId = null;
+  }
+  onRegisteredSearchChanged(): void {
+    ++this.registeredRequest;
+    this.selectedCustomerUserId = null;
+    this.registeredResults.set([]);
+    this.registeredLoading.set(false);
+    this.registeredSearchError.set('');
+  }
+  selectedRegisteredCustomer(): RegisteredCustomer | undefined {
+    return this.registeredResults().find(c => c.id === this.selectedCustomerUserId);
+  }
+  searchRegisteredCustomers(): void {
+    const companyId = this.ctx.managedSelected();
+    const q = this.registeredSearch.trim();
+    if (this.customerMode !== 'registered' || !companyId || !this.ctx.canManage() ||
+        q.length < 2 || q.length > 80) return;
+    const request = ++this.registeredRequest;
+    this.registeredSearchError.set('');
+    this.selectedCustomerUserId = null;
+    this.registeredResults.set([]);
+    this.registeredLoading.set(true);
+    this.api.get<RegisteredCustomer[]>(`${this.base(companyId)}/manual-sales/registered-clients?q=${encodeURIComponent(q)}`).subscribe({
+      next: clients => {
+        if (request !== this.registeredRequest || this.ctx.managedSelected() !== companyId ||
+            this.customerMode !== 'registered' || this.registeredSearch.trim() !== q) return;
+        this.registeredResults.set(clients);
+        this.registeredLoading.set(false);
+      },
+      error: () => {
+        if (request !== this.registeredRequest || this.ctx.managedSelected() !== companyId ||
+            this.customerMode !== 'registered') return;
+        this.registeredLoading.set(false);
+        this.registeredSearchError.set(this.lang.t('Could not search registered customers.'));
+      }
+    });
+  }
   canSubmit(): boolean {
     const product = this.chosenProduct();
     return this.ctx.canManage() && !!product?.active &&
-      !!this.customerName.trim() && this.customerName.trim().length <= 150 &&
+      (this.customerMode === 'unregistered'
+        ? !!this.customerName.trim() && this.customerName.trim().length <= 150
+        : this.selectedCustomerUserId != null && !!this.selectedRegisteredCustomer()) &&
       typeof this.quantity === 'number' && Number.isInteger(this.quantity) &&
-      this.quantity > 0 && this.quantity <= product.stockQuantity && !this.saving();
+      this.quantity > 0 && this.quantity <= product.stockQuantity &&
+      (this.paymentStatus === 'PAID' || this.paymentStatus === 'UNPAID') && !this.saving();
   }
   saleTotal(): number {
     const product = this.chosenProduct();
@@ -128,6 +207,9 @@ export class ManualSalesPage {
   recordedTotal(): number { return this.history().reduce((sum, s) => sum + s.totalSellingPrice, 0); }
   recordedCosts(): number { return this.history().reduce((sum, s) => sum + s.totalCostPrice, 0); }
   recordedProfit(): number { return this.history().reduce((sum, s) => sum + s.grossProfit, 0); }
+  paidSaleValue(): number { return this.history().filter(s => s.paymentStatus === 'PAID').reduce((sum,s) => sum+s.totalSellingPrice,0); }
+  unpaidSaleValue(): number { return this.history().filter(s => s.paymentStatus === 'UNPAID').reduce((sum,s) => sum+s.totalSellingPrice,0); }
+  unknownSaleValue(): number { return this.history().filter(s => s.paymentStatus === 'UNKNOWN').reduce((sum,s) => sum+s.totalSellingPrice,0); }
   currency(): string { return this.ctx.managedCompany()?.currencyCode || ''; }
 
   load(companyId = this.ctx.managedSelected()): void {
@@ -182,18 +264,22 @@ export class ManualSalesPage {
     this.saving.set(true);
     this.error.set(''); this.success.set('');
     this.api.post<ManualSale>(`${this.base(companyId)}/manual-sales`, {
-      customerName: this.customerName.trim(),
+      customerName: this.customerMode === 'unregistered' ? this.customerName.trim() : null,
+      customerUserId: this.customerMode === 'registered' ? this.selectedCustomerUserId : null,
       itemId: this.selectedItemId,
       quantity: this.quantity,
-      purchaseDate: this.purchaseDate || null
+      purchaseDate: this.purchaseDate || null,
+      paymentStatus: this.paymentStatus
     }).subscribe({
       next: result => {
         this.saving.set(false);
         if (this.ctx.managedSelected() !== companyId) return;
         this.success.set(`${this.lang.t('Sale recorded successfully')} #${result.id}`);
         this.customerName = '';
+        this.clearCustomerSearch();
         this.quantity = 1;
         this.purchaseDate = '';
+        this.paymentStatus = '';
         this.loadHistory(companyId); // Keep metrics and history consistent with the applied range.
         this.loadProducts(companyId);
       },
@@ -201,6 +287,29 @@ export class ManualSalesPage {
         this.saving.set(false);
         this.error.set(this.explain(e, 'Could not record this sale.'));
         if ((e as HttpErrorResponse)?.status === 409) this.loadProducts(companyId);
+      }
+    });
+  }
+
+  markPaid(sale: ManualSale): void {
+    const companyId = this.ctx.managedSelected();
+    if (!companyId || !this.ctx.canManage() || sale.paymentStatus === 'PAID' || this.settlingId() !== null) return;
+    this.settlingId.set(sale.id);
+    this.error.set(''); this.success.set('');
+    this.api.post<ManualSale>(`${this.base(companyId)}/manual-sales/${sale.id}/mark-paid`, {}).subscribe({
+      next: updated => {
+        this.settlingId.set(null);
+        if (this.ctx.managedSelected() !== companyId) return;
+        this.history.update(rows => rows.map(row => row.id === updated.id ? updated : row));
+        this.success.set(this.lang.t('Payment recorded successfully.'));
+      },
+      error: e => {
+        this.settlingId.set(null);
+        if (this.ctx.managedSelected() !== companyId) return;
+        this.error.set((e as HttpErrorResponse)?.status === 409
+          ? this.lang.t('This sale is already marked paid.')
+          : this.lang.t('Could not update payment status.'));
+        this.loadHistory(companyId);
       }
     });
   }
@@ -219,7 +328,7 @@ export class ManualSalesPage {
     const error = raw as HttpErrorResponse;
     if (error?.status === 409) return this.lang.t('Insufficient stock or product unavailable. Refresh and try again.');
     if (error?.status === 403 || error?.status === 404) return this.lang.t('Only this company owner or manager can record sales.');
-    if (error?.status === 400) return this.lang.t('Please check the customer, product, quantity, and date.');
+    if (error?.status === 400) return this.lang.t('Check the customer account or name, product, quantity, and date.');
     return this.lang.t(fallback);
   }
 }

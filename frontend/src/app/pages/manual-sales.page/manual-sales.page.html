@@ -21,6 +21,9 @@
     <div class="metric"><small>{{ lang.t('Recorded sales value') }}</small><strong>{{ recordedTotal() | number:'1.2-2' }} {{ currency() }}</strong></div>
     <div class="metric"><small>{{ lang.t('Cost of goods sold') }}</small><strong>{{ recordedCosts() | number:'1.2-2' }} {{ currency() }}</strong></div>
     <div class="metric manual-sales-profit"><small>{{ lang.t('Gross profit') }}</small><strong>{{ recordedProfit() | number:'1.2-2' }} {{ currency() }}</strong></div>
+    <div class="metric"><small>{{ lang.t('Paid manual sales') }}</small><strong>{{ paidSaleValue() | number:'1.2-2' }} {{ currency() }}</strong></div>
+    <div class="metric manual-sales-unpaid"><small>{{ lang.t('Unpaid manual sales') }}</small><strong>{{ unpaidSaleValue() | number:'1.2-2' }} {{ currency() }}</strong></div>
+    @if (unknownSaleValue()) { <div class="metric"><small>{{ lang.t('Manual sales with unconfirmed payment') }}</small><strong>{{ unknownSaleValue() | number:'1.2-2' }} {{ currency() }}</strong></div> }
   </div>
 
   <div class="manual-sales-grid" [attr.dir]="lang.language()==='ar'?'rtl':'ltr'">
@@ -30,10 +33,57 @@
         <p class="muted tiny">{{ lang.t('Owner and manager only. Does not create an online order or invoice.') }}</p>
       </div></div>
       <form #saleForm="ngForm" (ngSubmit)="recordSale()" novalidate>
-        <label>{{ lang.t('Client name') }} *
-          <input name="customerName" [(ngModel)]="customerName" required maxlength="150"
-                 [placeholder]="lang.t('Enter customer name')" autocomplete="off" />
-        </label>
+        <fieldset class="sale-customer-choice">
+          <legend>{{ lang.t('Customer type') }} *</legend>
+          <div class="sale-customer-options">
+            <label class="sale-customer-option" [class.active]="customerMode === 'unregistered'">
+              <input type="radio" name="customerMode" value="unregistered" [(ngModel)]="customerMode" (ngModelChange)="onCustomerModeChange()" />
+              <span>{{ lang.t('Unregistered customer') }}</span>
+            </label>
+            <label class="sale-customer-option" [class.active]="customerMode === 'registered'">
+              <input type="radio" name="customerMode" value="registered" [(ngModel)]="customerMode" (ngModelChange)="onCustomerModeChange()" />
+              <span>{{ lang.t('Registered account') }}</span>
+            </label>
+          </div>
+        </fieldset>
+        @if (customerMode === 'unregistered') {
+          <label>{{ lang.t('Client name') }} *
+            <input name="customerName" [(ngModel)]="customerName" required maxlength="150"
+                   [placeholder]="lang.t('Enter customer name')" autocomplete="off" />
+          </label>
+        } @else {
+          <div class="sale-client-picker">
+            <label for="registeredCustomerSearch">{{ lang.t('Search registered customers') }} *</label>
+            <div class="sale-customer-search-row">
+              <input id="registeredCustomerSearch" type="search" name="registeredSearch"
+                     [(ngModel)]="registeredSearch" (ngModelChange)="onRegisteredSearchChanged()"
+                     [placeholder]="lang.t('Search by name or email')" maxlength="80" autocomplete="off" />
+              <button type="button" class="secondary" (click)="searchRegisteredCustomers()"
+                      [disabled]="registeredLoading() || registeredSearch.trim().length < 2 || registeredSearch.trim().length > 80">
+                {{ lang.t('Search') }}
+              </button>
+            </div>
+            @if (registeredLoading()) {
+              <p class="muted tiny" role="status">{{ lang.t('Searching customer accounts…') }}</p>
+            }
+            @if (registeredSearchError()) { <p class="error" role="alert">{{ registeredSearchError() }}</p> }
+            @if (registeredResults().length) {
+              <label>{{ lang.t('Select registered customer') }} *
+                <select name="selectedCustomerUserId" [(ngModel)]="selectedCustomerUserId" required>
+                  <option [ngValue]="null">{{ lang.t('Choose an account') }}</option>
+                  @for (client of registeredResults(); track client.id) {
+                    <option [ngValue]="client.id">{{ client.fullName }} — {{ client.email }}</option>
+                  }
+                </select>
+              </label>
+              @if (selectedRegisteredCustomer(); as client) {
+                <p class="sale-selected-customer">{{ lang.t('Linked to account') }}: <strong>{{ client.fullName }}</strong> ({{ client.email }})</p>
+              }
+            } @else if (!registeredLoading() && registeredSearch.trim().length >= 2 && !registeredSearchError()) {
+              <p class="muted tiny">{{ lang.t('Search to find a registered customer account.') }}</p>
+            }
+          </div>
+        }
         <label>{{ lang.t('Product sold') }} *
           <select name="itemId" [(ngModel)]="selectedItemId" required>
             <option [ngValue]="null">{{ lang.t('Select an available product') }}</option>
@@ -59,6 +109,22 @@
           </label>
         </div>
         <p class="muted tiny">{{ lang.t('Leave the date blank to use today (UTC).') }}</p>
+        <fieldset class="sale-customer-choice sale-payment-choice">
+          <legend>{{ lang.t('Payment status') }} *</legend>
+          <div class="sale-customer-options">
+            <label class="sale-customer-option" [class.active]="paymentStatus === 'PAID'">
+              <input type="radio" name="paymentStatus" value="PAID" [(ngModel)]="paymentStatus" required />
+              <span>{{ lang.t('Paid') }}</span>
+            </label>
+            <label class="sale-customer-option" [class.active]="paymentStatus === 'UNPAID'">
+              <input type="radio" name="paymentStatus" value="UNPAID" [(ngModel)]="paymentStatus" required />
+              <span>{{ lang.t('Unpaid — pay later') }}</span>
+            </label>
+          </div>
+          @if (paymentStatus === 'UNPAID') {
+            <p class="sale-payment-help">{{ lang.t('This sale deducts stock now, but no payment is counted as received.') }}</p>
+          }
+        </fieldset>
         @if (chosenProduct()) {
           <div class="sale-total-stack">
             <div class="sale-total">
@@ -73,6 +139,9 @@
               <span>{{ lang.t('Estimated gross profit') }}</span>
               <strong [class.negative-profit]="saleProfit() < 0">{{ saleProfit() | number:'1.2-2' }} {{ currency() }}</strong>
             </div>
+            @if (paymentStatus === 'UNPAID') {
+              <div class="sale-total sale-total-unpaid"><span>{{ lang.t('Amount due') }}</span><strong>{{ saleTotal() | number:'1.2-2' }} {{ currency() }}</strong></div>
+            }
           </div>
         }
         <button class="primary sale-submit" type="submit" [disabled]="!canSubmit() || saleForm.invalid">
@@ -117,17 +186,32 @@
               <th>{{ lang.t('Date') }}</th><th>{{ lang.t('Client name') }}</th>
               <th>{{ lang.t('Product') }}</th><th>{{ lang.t('Quantity') }}</th><th>{{ lang.t('Total') }}</th>
               <th>{{ lang.t('Cost of goods sold') }}</th><th>{{ lang.t('Gross profit') }}</th>
+              <th>{{ lang.t('Payment status') }}</th><th>{{ lang.t('Action') }}</th>
             </tr></thead>
             <tbody>
               @for (sale of filteredHistory(); track sale.id) {
                 <tr>
                   <td>{{ sale.purchaseDate }}<small class="muted sale-record-id">#{{ sale.id }}</small></td>
-                  <td><strong>{{ sale.customerName }}</strong></td>
+                  <td><strong>{{ sale.customerName }}</strong>
+                    <small class="muted sale-record-id">{{ sale.customerUserId != null ? lang.t('Registered account') : lang.t('Unregistered customer') }}</small>
+                  </td>
                   <td>{{ sale.itemName }}<small class="muted sale-record-id">{{ sale.itemSku }}</small></td>
                   <td>{{ sale.quantity }}</td>
                   <td><strong>{{ sale.totalSellingPrice | number:'1.2-2' }}</strong> {{ sale.currencyCode }}</td>
                   <td>{{ sale.totalCostPrice | number:'1.2-2' }} {{ sale.currencyCode }}</td>
                   <td><strong [class.negative-profit]="sale.grossProfit < 0">{{ sale.grossProfit | number:'1.2-2' }}</strong> {{ sale.currencyCode }}</td>
+                  <td><span class="sale-payment-badge" [class.sale-payment-paid]="sale.paymentStatus === 'PAID'" [class.sale-payment-due]="sale.paymentStatus === 'UNPAID'">
+                    {{ sale.paymentStatus === 'PAID' ? lang.t('Paid') : sale.paymentStatus === 'UNPAID' ? lang.t('Unpaid') : lang.t('Payment not recorded') }}
+                  </span>
+                  @if (sale.paidAt) { <small class="muted sale-record-id">{{ sale.paidAt }}</small> }
+                  </td>
+                  <td>
+                    @if (sale.paymentStatus !== 'PAID') {
+                      <button type="button" class="secondary" (click)="markPaid(sale)" [disabled]="settlingId() !== null">
+                        {{ settlingId() === sale.id ? lang.t('Saving payment…') : lang.t('Mark as paid') }}
+                      </button>
+                    }
+                  </td>
                 </tr>
               }
             </tbody>

@@ -39,6 +39,8 @@ public class CompanyRevenueRangeService {
             companyId,OrderStatus.COMPLETED,start,end);
         BigDecimal product=BigDecimal.ZERO, delivery=BigDecimal.ZERO, repair=BigDecimal.ZERO;
         BigDecimal productCosts=BigDecimal.ZERO, repairCosts=BigDecimal.ZERO;
+        BigDecimal unpaidManualSales=BigDecimal.ZERO, paidManualSales=BigDecimal.ZERO,
+            unconfirmedManualSales=BigDecimal.ZERO;
         for (CustomerOrder o:completed) {
             delivery=delivery.add(o.getDeliveryFee());
             for (OrderItem i:orderItems.findByOrder_IdOrderByIdAsc(o.getId())) {
@@ -51,6 +53,13 @@ public class CompanyRevenueRangeService {
             BigDecimal quantity=BigDecimal.valueOf(sale.getQuantity());
             product=product.add(sale.getUnitSellingPrice().multiply(quantity));
             productCosts=productCosts.add(sale.getUnitCostPrice().multiply(quantity));
+            // Classified by sale purchase date, NOT by the date payment was received.
+            BigDecimal amount=sale.getUnitSellingPrice().multiply(quantity);
+            switch (sale.getPaymentStatus()) {
+                case PAID -> paidManualSales=paidManualSales.add(amount);
+                case UNPAID -> unpaidManualSales=unpaidManualSales.add(amount);
+                case UNKNOWN -> unconfirmedManualSales=unconfirmedManualSales.add(amount);
+            }
         }
         var completedRepairs=repairs.findByCompany_IdAndStatusInAndCompletedAtGreaterThanEqualAndCompletedAtLessThan(
             companyId,List.of(RepairStatus.COMPLETED,RepairStatus.DELIVERED),start,end);
@@ -69,6 +78,7 @@ public class CompanyRevenueRangeService {
         BigDecimal grossProfit=product.add(repair).subtract(directCosts);
         return new CompanyRevenueRangeView(from,to,access.requireActiveCompany(companyId).getCurrencyCode(),
             completed.size(),completedRepairs.size(),product,delivery,repair,
-            product.add(delivery).add(repair),directCosts,grossProfit);
+            product.add(delivery).add(repair),directCosts,grossProfit,
+            paidManualSales,unpaidManualSales,unconfirmedManualSales);
     }
 }

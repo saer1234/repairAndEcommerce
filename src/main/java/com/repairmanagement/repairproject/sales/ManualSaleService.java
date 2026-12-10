@@ -1,8 +1,12 @@
 package com.repairmanagement.repairproject.sales;
 
 import com.repairmanagement.repairproject.company.Company;
+import com.repairmanagement.repairproject.company.CompanyMemberRepository;
 import com.repairmanagement.repairproject.inventory.*;
 import com.repairmanagement.repairproject.user.User;
+import com.repairmanagement.repairproject.user.UserRepository;
+import com.repairmanagement.repairproject.user.PlatformRole;
+import org.springframework.data.domain.PageRequest;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -17,13 +21,30 @@ public class ManualSaleService {
     private final ItemRepository items;
     private final StockMovementRepository movements;
     private final InventoryAccess access;
+    private final UserRepository users;
+    private final CompanyMemberRepository memberships;
 
     public ManualSaleService(ManualSaleRepository sales, ItemRepository items,
-                             StockMovementRepository movements, InventoryAccess access) {
+                             StockMovementRepository movements, InventoryAccess access,
+                             UserRepository users, CompanyMemberRepository memberships) {
         this.sales = sales;
         this.items = items;
         this.movements = movements;
         this.access = access;
+        this.users = users;
+        this.memberships = memberships;
+    }
+
+    /** Search is intentionally bounded and allowed only to the company's owner/manager. */
+    @Transactional(readOnly = true)
+    public List<RegisteredSaleClientOption> searchRegisteredClients(Long companyId, String search, String email) {
+        access.requireManager(companyId, email);
+        String term = search == null ? "" : search.trim();
+        if (term.length() < 2 || term.length() > 80) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search needs 2–80 characters");
+        }
+        return users.findEligibleRepairClients(PlatformRole.CLIENT, term, PageRequest.of(0, 20))
+            .stream().map(RegisteredSaleClientOption::of).toList();
     }
 
     @Transactional(readOnly = true)
@@ -53,10 +74,31 @@ public class ManualSaleService {
         // Live company-role authorization; client and employee accounts cannot enter sales.
         User staff = access.requireManager(companyId, email);
         Company company = access.requireActiveCompany(companyId);
-        if (request == null || request.customerName() == null || request.customerName().isBlank()
-                || request.customerName().trim().length() > 150 || request.itemId() == null
-                || request.itemId() <= 0 || request.quantity() == null || request.quantity() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Customer, product and positive quantity are required");
+        if (request == null || request.itemId() == null || request.itemId() <= 0
+                || request.quantity() == null || request.quantity() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product and positive quantity are required");
+        }
+        boolean hasTypedName = request.customerName() != null && !request.customerName().isBlank();
+        boolean hasAccountId = request.customerUserId() != null;
+        // Never trust a submitted name to identify a registered customer.
+        if (hasTypedName == hasAccountId ||
+            (hasTypedName && request.customerName().trim().length() > 150) ||
+            (hasAccountId && request.customerUserId() <= 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Choose either an unregistered name or a registered customer account");
+        }
+        User registeredCustomer = null;
+        String customerName;
+        if (hasAccountId) {
+            registeredCustomer = users.findById(request.customerUserId())
+                .filter(User::isActive)
+                .filter(user -> user.getPlatformRole() == PlatformRole.CLIENT)
+                .filter(user -> !memberships.existsByUser_IdAndActiveTrue(user.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Select an active registered customer without company membership"));
+            customerName = registeredCustomer.getFullName();
+        } else {
+            customerName = request.customerName().trim();
         }
         LocalDate date = request.purchaseDate() == null ? LocalDate.now(ZoneOffset.UTC) : request.purchaseDate();
         if (date.isAfter(LocalDate.now(ZoneOffset.UTC))) {
@@ -73,9 +115,24 @@ public class ManualSaleService {
         }
         item.setStockQuantity(item.getStockQuantity() - request.quantity());
         ManualSale sale = sales.saveAndFlush(new ManualSale(company, item, staff,
-            request.customerName().trim(), request.quantity(), date));
+            customerName, registeredCustomer, request.quantity(), date,
+            request.paymentStatus() == null ? ManualSalePaymentStatus.UNKNOWN : request.paymentStatus()));
         movements.save(new StockMovement(item, staff, MovementType.SALE,
             -request.quantity(), "Manual sale #" + sale.getId()));
         return ManualSaleView.of(sale);
+    }
+
+    /** Marks a recorded sale fully paid. Does not modify stock or sales revenue twice. */
+    @Transactional
+    public ManualSaleView markPaid(Long companyId, Long saleId, String email) {
+        access.requireManager(companyId, email);
+        access.requireActiveCompany(companyId);
+        ManualSale sale = sales.lockForPaymentUpdate(companyId, saleId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sale not found"));
+        if (sale.getPaymentStatus() == ManualSalePaymentStatus.PAID) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Sale is already paid");
+        }
+        sale.markPaid();
+        return ManualSaleView.of(sales.saveAndFlush(sale));
     }
 }

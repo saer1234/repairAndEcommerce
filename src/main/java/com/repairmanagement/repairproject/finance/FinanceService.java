@@ -209,10 +209,17 @@ public class FinanceService {
         RepairProfitSummaryView repair=repairService.profitSummary(companyId,email);
         BigDecimal repairRevenue=repair.laborRevenue().add(repair.partsRevenue());
         BigDecimal manualRevenue=ZERO,manualCost=ZERO;
+        BigDecimal paidManualSales=ZERO,unpaidManualSales=ZERO,unknownManualSales=ZERO;
         for (ManualSale recorded:manualSales.findByCompany_IdOrderByPurchaseDateDescIdDesc(companyId)) {
             BigDecimal qty=BigDecimal.valueOf(recorded.getQuantity());
-            manualRevenue=manualRevenue.add(recorded.getUnitSellingPrice().multiply(qty));
+            BigDecimal amount=recorded.getUnitSellingPrice().multiply(qty);
+            manualRevenue=manualRevenue.add(amount);
             manualCost=manualCost.add(recorded.getUnitCostPrice().multiply(qty));
+            switch (recorded.getPaymentStatus()) {
+                case PAID -> paidManualSales=paidManualSales.add(amount);
+                case UNPAID -> unpaidManualSales=unpaidManualSales.add(amount);
+                case UNKNOWN -> unknownManualSales=unknownManualSales.add(amount);
+            }
         }
         BigDecimal productRevenue=sales.completedSalesRevenue().add(manualRevenue);
         BigDecimal costs=sales.costOfGoodsSold().add(manualCost).add(repair.laborCost()).add(repair.partsCost());
@@ -232,9 +239,11 @@ public class FinanceService {
             }
             outstanding=outstanding.add(i.getTotalAmount().subtract(paid));
         }
+        // Manual sales never issue an invoice; paid manual sales are additional collected cash.
         return new CompanyFinanceView(companyId,c.getCurrencyCode(),productRevenue,repairRevenue,
              costs,gross,operating,companyFees,gross.subtract(operating).subtract(companyFees),
-             collected,taxCollected,outstanding);
+             collected.add(paidManualSales),taxCollected,outstanding,
+             paidManualSales,unpaidManualSales,unknownManualSales);
     }
 
     @Transactional

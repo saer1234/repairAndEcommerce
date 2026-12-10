@@ -175,6 +175,18 @@ class FinanceServiceTest {
         assertEquals(0,new BigDecimal("30.00").compareTo(summary.directCosts()));
         assertEquals(0,new BigDecimal("70.00").compareTo(summary.grossProfit()));
         assertEquals(0,BigDecimal.ZERO.compareTo(summary.cashCollectedIncludingTax()));
+        assertEquals(0,new BigDecimal("100.00").compareTo(summary.unconfirmedManualSales()));
+        var paid = new ManualSale(company, product, manager, "Paid walk-in", null, 1,
+            java.time.LocalDate.now(), com.repairmanagement.repairproject.sales.ManualSalePaymentStatus.PAID);
+        var unpaid = new ManualSale(company, product, manager, "Unpaid walk-in", null, 1,
+            java.time.LocalDate.now(), com.repairmanagement.repairproject.sales.ManualSalePaymentStatus.UNPAID);
+        when(manualSales.findByCompany_IdOrderByPurchaseDateDescIdDesc(1L))
+            .thenReturn(List.of(walkIn, paid, unpaid));
+        CompanyFinanceView withPayments=finance.companyOverview(1L,"manager@demo.test");
+        assertEquals(0,new BigDecimal("50.00").compareTo(withPayments.paidManualSales()));
+        assertEquals(0,new BigDecimal("50.00").compareTo(withPayments.unpaidManualSales()));
+        assertEquals(0,new BigDecimal("50.00").compareTo(withPayments.cashCollectedIncludingTax()));
+        assertEquals(0,new BigDecimal("100.00").compareTo(withPayments.unconfirmedManualSales()));
     }
 
     @Test void createsInvoiceUsingHistoricalOrderPriceSnapshot() {

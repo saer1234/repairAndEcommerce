@@ -13,6 +13,7 @@ export interface CompanyRevenueRange {
  from:string;to:string;currencyCode:string;completedOrders:number;completedRepairs:number;
  productRevenue:number;deliveryFees:number;repairRevenue:number;totalRevenue:number;
  directCosts:number;grossProfit:number;
+ paidManualSales:number;unpaidManualSales:number;unconfirmedManualSales:number;
 }
 export interface CheckoutAddress {
  fulfillmentMethod:'PICKUP'|'DELIVERY'; deliveryPhone:string; streetAddress:string; city:string; postalCode:string;
@@ -78,6 +79,6 @@ export interface RepairProfitSummary {
   estimatedGrossProfit: number;
 }
 
-export interface Finance { currencyCode:string; completedSalesRevenue:number; completedRepairRevenue:number; grossProfit:number; estimatedOperatingResultBeforeTax:number; cashCollectedIncludingTax:number; unpaidIssuedInvoices:number; }
+export interface Finance { currencyCode:string; completedSalesRevenue:number; completedRepairRevenue:number; grossProfit:number; estimatedOperatingResultBeforeTax:number; cashCollectedIncludingTax:number; unpaidIssuedInvoices:number; paidManualSales:number; unpaidManualSales:number; unconfirmedManualSales:number; }
 export interface Inventory { totalSkus:number; unitsOnHand:number; inventoryCostValue:number; potentialGrossProfit:number; }
 export interface PlatformFinance { currencyCode:string; earnedFees:number; expenses:number; estimatedOperatingResultBeforeTax:number; }

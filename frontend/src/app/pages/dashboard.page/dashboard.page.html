@@ -28,8 +28,11 @@
   <div class="metric"><small>{{lang.t('Total recognized revenue')}}</small><strong>{{r.totalRevenue | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
   <div class="metric"><small>{{lang.t('Direct costs')}}</small><strong>{{r.directCosts | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
   <div class="metric"><small>{{lang.t('Gross profit')}}</small><strong>{{r.grossProfit | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
+  <div class="metric"><small>{{lang.t('Unpaid manual sales (sale dates in range)')}}</small><strong>{{r.unpaidManualSales | number:'1.2-2'}} {{r.currencyCode}}</strong></div>
+  @if (r.unconfirmedManualSales) { <div class="metric"><small>{{lang.t('Manual sales with unconfirmed payment')}}</small><strong>{{r.unconfirmedManualSales | number:'1.2-2'}} {{r.currencyCode}}</strong></div> }
  </div><p class="muted tiny">{{r.completedOrders}} {{lang.t('completed orders')}} · {{r.completedRepairs}} {{lang.t('completed repairs')}}</p>
- <p class="muted tiny">{{lang.t('Gross profit excludes delivery fees, operating expenses, platform fees and taxes.')}}</p>}
+ <p class="muted tiny">{{lang.t('Gross profit excludes delivery fees, operating expenses, platform fees and taxes.')}}</p>
+ <p class="muted tiny">{{lang.t('Revenue and profit include unpaid manual sales; these are not cash received.')}}</p>}
  </section>
  <h3>Company manager · {{ctx.managedCompany()?.name}}</h3>
  @if(finance(); as f){
@@ -40,6 +43,9 @@
   <div class="metric"><small>Estimated operating result</small><strong>{{f.estimatedOperatingResultBeforeTax | number:'1.2-2'}} {{f.currencyCode}}</strong></div>
   <div class="metric"><small>Collected (including tax)</small><strong>{{f.cashCollectedIncludingTax | number:'1.2-2'}} {{f.currencyCode}}</strong></div>
   <div class="metric"><small>Unpaid issued invoices</small><strong>{{f.unpaidIssuedInvoices | number:'1.2-2'}} {{f.currencyCode}}</strong></div>
+  <div class="metric"><small>{{lang.t('Paid manual sales')}}</small><strong>{{f.paidManualSales | number:'1.2-2'}} {{f.currencyCode}}</strong></div>
+  <div class="metric"><small>{{lang.t('Unpaid manual sales')}}</small><strong>{{f.unpaidManualSales | number:'1.2-2'}} {{f.currencyCode}}</strong></div>
+  @if (f.unconfirmedManualSales) { <div class="metric"><small>{{lang.t('Manual sales with unconfirmed payment')}}</small><strong>{{f.unconfirmedManualSales | number:'1.2-2'}} {{f.currencyCode}}</strong></div> }
  </div>}
  @if(inventory();as i){<div class="panel"><h3>Inventory</h3><p>{{i.totalSkus}} SKUs · {{i.unitsOnHand}} units</p><p>Inventory cost: {{i.inventoryCostValue | number:'1.2-2'}} · Potential gross profit: {{i.potentialGrossProfit | number:'1.2-2'}}</p></div>}
 }

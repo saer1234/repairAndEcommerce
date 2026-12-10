@@ -10,4 +10,6 @@ public record CompanyFinanceView(Long companyId,String currencyCode,BigDecimal c
     BigDecimal completedRepairRevenue,BigDecimal directCosts,BigDecimal grossProfit,
     BigDecimal operatingExpenses,BigDecimal platformFeesEarned,BigDecimal estimatedOperatingResultBeforeTax,
     BigDecimal cashCollectedIncludingTax,BigDecimal taxOnCollectedInvoices,
-    BigDecimal unpaidIssuedInvoices) {}
+    BigDecimal unpaidIssuedInvoices,
+    BigDecimal paidManualSales, BigDecimal unpaidManualSales,
+    BigDecimal unconfirmedManualSales) {}

@@ -22,6 +22,18 @@ public class ManualSaleController {
         return service.list(companyId, principal.getName(), from, to);
     }
 
+    @GetMapping("/registered-clients")
+    public List<RegisteredSaleClientOption> registeredClients(@PathVariable Long companyId,
+            @RequestParam String q, Principal principal) {
+        return service.searchRegisteredClients(companyId, q, principal.getName());
+    }
+
+    @PostMapping("/{saleId}/mark-paid")
+    public ManualSaleView markPaid(@PathVariable Long companyId, @PathVariable Long saleId,
+            Principal principal) {
+        return service.markPaid(companyId, saleId, principal.getName());
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ManualSaleView record(@PathVariable Long companyId,
