@@ -29,4 +29,27 @@ public interface UserRepository extends JpaRepository<User, Long> {
         """)
     List<User> findEligibleRepairClients(@Param("role") PlatformRole role,
                                           @Param("term") String term, Pageable pageable);
+
+    /**
+     * V34.1: bounded MySQL lookup for the in-person sales customer picker.
+     * Explicit SQL avoids relying on JPQL function translation in this endpoint.
+     * Only active CLIENT accounts without active memberships are eligible.
+     */
+    @Query(value = """
+        SELECT u.*
+        FROM users u
+        WHERE u.active = 1
+          AND u.platform_role = 'CLIENT'
+          AND NOT EXISTS (
+              SELECT 1 FROM company_members m
+              WHERE m.user_id = u.id AND m.active = 1
+          )
+          AND (
+              u.full_name LIKE CONCAT('%', :term, '%')
+              OR u.email LIKE CONCAT('%', :term, '%')
+          )
+        ORDER BY u.full_name, u.id
+        LIMIT 20
+        """, nativeQuery = true)
+    List<User> findEligibleManualSaleClients(@Param("term") String term);
 }

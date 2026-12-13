@@ -6,7 +6,6 @@ import com.repairmanagement.repairproject.inventory.*;
 import com.repairmanagement.repairproject.user.User;
 import com.repairmanagement.repairproject.user.UserRepository;
 import com.repairmanagement.repairproject.user.PlatformRole;
-import org.springframework.data.domain.PageRequest;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -43,7 +42,7 @@ public class ManualSaleService {
         if (term.length() < 2 || term.length() > 80) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search needs 2–80 characters");
         }
-        return users.findEligibleRepairClients(PlatformRole.CLIENT, term, PageRequest.of(0, 20))
+        return users.findEligibleManualSaleClients(term)
             .stream().map(RegisteredSaleClientOption::of).toList();
     }
 

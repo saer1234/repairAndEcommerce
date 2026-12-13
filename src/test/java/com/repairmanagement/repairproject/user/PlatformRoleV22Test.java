@@ -20,7 +20,7 @@ class PlatformRoleV22Test {
         when(admin.getPlatformRole()).thenReturn(PlatformRole.SUPER_ADMIN);
         when(admin.getId()).thenReturn(1L);
         when(auth.currentUser("admin@test.local")).thenReturn(admin);
-        User target = new User("Member", "member@test.local", "hash", null, PlatformRole.USER);
+        User target = new User("Member", "member@test.local", "hash", null, PlatformRole.CLIENT);
         ReflectionTestUtils.setField(target, "id", 2L);
         when(users.findById(2L)).thenReturn(Optional.of(target));
         assertEquals(PlatformRole.OWNER,

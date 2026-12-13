@@ -5,7 +5,6 @@ import com.repairmanagement.repairproject.inventory.*;
 import com.repairmanagement.repairproject.user.UserRepository;
 import com.repairmanagement.repairproject.user.PlatformRole;
 import com.repairmanagement.repairproject.company.CompanyMemberRepository;
-import org.springframework.data.domain.PageRequest;
 import com.repairmanagement.repairproject.user.User;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -115,13 +114,14 @@ class ManualSaleServiceTest {
         User client = new User("Registered Buyer", "buyer@example.com", "hash", null,
             PlatformRole.CLIENT);
         ReflectionTestUtils.setField(client, "id", 77L);
-        when(users.findEligibleRepairClients(eq(PlatformRole.CLIENT), eq("Buyer"), eq(PageRequest.of(0, 20))))
+        when(users.findEligibleManualSaleClients(eq("Buyer")))
             .thenReturn(java.util.List.of(client));
         var results = service.searchRegisteredClients(12L, "Buyer", "manager@example.com");
         assertEquals(1, results.size());
         assertEquals(77L, results.get(0).id());
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class, () ->
             service.searchRegisteredClients(12L, "x", "manager@example.com")).getStatusCode());
+        verify(users, never()).findEligibleManualSaleClients("x");
         when(access.requireManager(12L, "employee@example.com"))
             .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
         assertThrows(ResponseStatusException.class, () ->
