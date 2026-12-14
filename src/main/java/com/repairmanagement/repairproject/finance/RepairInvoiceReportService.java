@@ -57,7 +57,7 @@ public class RepairInvoiceReportService {
         breakdown.add(new RepairInvoiceInternalLine("Technician labor",1,snapLabor,snapLabor));
         BigDecimal cost=snapParts.add(snapLabor);
         return new RepairInvoiceInternalReport(safeReport(invoice),snapLabor,snapParts,cost,
-             invoice.getSubtotal().subtract(cost),breakdown);
+             invoice.getSubtotal().subtract(invoice.getDiscountAmount()).subtract(cost),breakdown);
     }
 
     private Invoice invoice(Long companyId,Long repairId) {
@@ -78,6 +78,7 @@ public class RepairInvoiceReportService {
             i.getCompany().getName(),i.getCompany().getAddress(),i.getCompany().getEmail(),
             i.getCompany().getPhone(),i.getCompany().getCurrencyCode(),i.getIssuedAt(),i.getDueAt(),
             i.getSubtotal(),i.getTaxAmount(),i.getTotalAmount(),
-            lines.findByInvoice_IdOrderByIdAsc(i.getId()).stream().map(InvoiceLineView::from).toList());
+            lines.findByInvoice_IdOrderByIdAsc(i.getId()).stream().map(InvoiceLineView::from).toList(),
+            i.getDiscountType(),i.getDiscountValue(),i.getDiscountAmount());
     }
 }

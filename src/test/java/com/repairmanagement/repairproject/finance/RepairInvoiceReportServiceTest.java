@@ -74,6 +74,19 @@ class RepairInvoiceReportServiceTest {
                           c.getName().toLowerCase().contains("profit")));
     }
 
+    @Test void invoiceDiscountAppearsOnCustomerReportAndReducesInternalProfit() {
+        var repair=invoice.getRepair();
+        var discounted=new Invoice(shop,customer,null,repair,"INV-R008",
+            new BigDecimal("100.00"),new BigDecimal("10.00"),
+            DiscountType.PERCENT,new BigDecimal("10.00"));
+        ReflectionTestUtils.setField(discounted,"id",23L);
+        discounted.snapshotPartCost(new BigDecimal("30.00"));
+        when(invoices.findByCompany_IdAndRepair_Id(10L,7L)).thenReturn(Optional.of(discounted));
+        assertEquals(new BigDecimal("100.00"),discounted.totalAmount());
+        assertEquals(new BigDecimal("10.00"),service.internalReport(10L,7L,"manager@example.test").invoice().discountAmount());
+        assertEquals(new BigDecimal("45.00"),service.internalReport(10L,7L,"manager@example.test").grossProfitBeforeTax());
+    }
+
     @Test void managerOnlyCanSeeGrossProfit() {
         RepairInvoiceInternalReport report=service.internalReport(10L,7L,"manager@example.test");
         assertEquals(new BigDecimal("45.00"),report.totalDirectCost());

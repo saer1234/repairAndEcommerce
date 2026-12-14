@@ -25,9 +25,36 @@ export class RepairInvoicePanel implements OnChanges {
   internal=signal<RepairInvoiceInternalReport|null>(null);
   busy=signal(false);error=signal('');message=signal('');
   taxAmount=0;
+  discountType: 'NONE' | 'PERCENT' | 'FIXED' = 'NONE';
+  discountValue = 0;
+  repairSubtotal = signal<number | null>(null);
+  repairCurrency = signal<string>('');
+  discountAmount(): number {
+    const total = this.repairSubtotal() ?? 0;
+    const value = Number(this.discountValue);
+    if (!Number.isFinite(value) || value < 0) return 0;
+    return this.discountType === 'PERCENT'
+      ? Math.round((total * value / 100 + Number.EPSILON) * 100) / 100
+      : this.discountType === 'FIXED' ? value : 0;
+  }
+  validDiscount(): boolean {
+    const value = Number(this.discountValue);
+    return Number.isFinite(value) && value >= 0 && Math.abs(Math.round(value * 100) - value * 100) < 1e-7 &&
+      (this.discountType !== 'NONE' || value === 0) &&
+      (this.discountType !== 'PERCENT' || value <= 100) &&
+      (this.repairSubtotal() === null || this.discountAmount() <= this.repairSubtotal()!);
+  }
   dueDate=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
-  ngOnChanges(){this.invoice.set(null);this.internal.set(null);if(this.companyId&&this.repairId)this.load();}
-  currency(){return this.invoice()?.currencyCode??'company currency';}
+  ngOnChanges(){this.invoice.set(null);this.internal.set(null);this.repairSubtotal.set(null);this.repairCurrency.set('');
+    if(this.companyId&&this.repairId){this.load();if(this.manager)this.loadRepairSubtotal();}}
+  private loadRepairSubtotal(){const companyId=this.companyId,repairId=this.repairId;
+    this.api.get<{totalCharge:number;currencyCode:string}>(`/companies/${companyId}/repairs/${repairId}/manage`).subscribe({
+      next:r=>{if(this.companyId===companyId&&this.repairId===repairId){
+        this.repairSubtotal.set(Number(r.totalCharge));this.repairCurrency.set(r.currencyCode);}},
+      error:()=>this.repairSubtotal.set(null)
+    });
+  }
+  currency(){return this.invoice()?.currencyCode ?? (this.repairCurrency() || 'company currency');}
   load(){if(!this.companyId||!this.repairId)return;
     const companyId=this.companyId,repairId=this.repairId;
     this.api.get<RepairInvoiceReport>(`/companies/${companyId}/repairs/${repairId}/invoice-report`).subscribe({
@@ -44,9 +71,12 @@ export class RepairInvoicePanel implements OnChanges {
       error:()=>this.internal.set(null)
     });
   }
-  create(){if(!this.manager||this.busy()||!Number.isFinite(this.taxAmount)||this.taxAmount<0)return;
+  create(){if(!this.manager||this.busy()||!Number.isFinite(this.taxAmount)||this.taxAmount<0||
+    Math.abs(Math.round(this.taxAmount*100)-this.taxAmount*100)>=1e-7||!this.validDiscount()||
+    this.repairSubtotal()===null||this.repairSubtotal()!-this.discountAmount()+this.taxAmount<=0)return;
     this.busy.set(true);this.error.set('');
-    this.api.post(`/companies/${this.companyId}/invoices`,{orderId:null,repairId:this.repairId,taxAmount:this.taxAmount}).subscribe({
+    this.api.post(`/companies/${this.companyId}/invoices`,{orderId:null,repairId:this.repairId,taxAmount:this.taxAmount,
+      discountType:this.discountType,discountValue:this.discountType==='NONE'?0:this.discountValue}).subscribe({
       next:()=>{this.busy.set(false);this.message.set('Draft repair invoice created. Review and issue it.');this.load();},
       error:()=>{this.busy.set(false);this.error.set('Cannot create invoice. Complete the repair, assign a technician and save a detailed report first.');}
     });
@@ -86,7 +116,7 @@ export class RepairInvoicePanel implements OnChanges {
     <h2>Diagnosis — why the repair was necessary</h2><p>${e(inv.diagnosis)}</p>
     <h2>Work performed</h2><p>${e(inv.workPerformed)}</p>
     <table><thead><tr><th>Part / service</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead><tbody>${lines}</tbody></table>
-    <p>Subtotal: ${fmt(inv.subtotal)} ${e(inv.currencyCode)}<br>Tax: ${fmt(inv.taxAmount)} ${e(inv.currencyCode)}</p>
+    <p>Subtotal: ${fmt(inv.subtotal)} ${e(inv.currencyCode)}<br>Discount: −${fmt(inv.discountAmount)} ${e(inv.currencyCode)}${inv.discountType==='PERCENT'?' ('+e(inv.discountValue)+'%)':''}<br>Tax: ${fmt(inv.taxAmount)} ${e(inv.currencyCode)}</p>
     <h2>Invoice total: ${fmt(inv.totalAmount)} ${e(inv.currencyCode)}</h2>${profitPage}
     <script>window.addEventListener('load',()=>window.print());<\/script></body></html>`;
     const w=window.open('','_blank');if(!w){this.error.set('Allow pop-ups to print the invoice.');return;}

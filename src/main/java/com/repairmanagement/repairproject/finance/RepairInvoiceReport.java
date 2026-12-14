@@ -11,5 +11,6 @@ public record RepairInvoiceReport(
     String companyName, String companyAddress, String companyEmail, String companyPhone,
     String currencyCode, LocalDateTime issuedAt, LocalDateTime dueAt,
     BigDecimal subtotal, BigDecimal taxAmount, BigDecimal totalAmount,
-    List<InvoiceLineView> items
+    List<InvoiceLineView> items,
+    DiscountType discountType, BigDecimal discountValue, BigDecimal discountAmount
 ) {}

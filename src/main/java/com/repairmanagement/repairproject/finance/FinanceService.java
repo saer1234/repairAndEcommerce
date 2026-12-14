@@ -80,11 +80,15 @@ public class FinanceService {
             customer=repair.getCustomer();
         }
         BigDecimal subtotal=calculateSubtotal(order,repair);
-        if(subtotal.add(req.taxAmount()).signum()<=0)
+        if(isOrder && (req.discountType()!=null && req.discountType()!=DiscountType.NONE ||
+            req.discountValue()!=null && req.discountValue().signum()!=0))
+            throw bad("Discounts are supported for repair invoices, not order invoices");
+        BigDecimal discount=DiscountCalculator.amount(req.discountType(),req.discountValue(),subtotal);
+        if(subtotal.subtract(discount).add(req.taxAmount()).signum()<=0)
             throw bad("Cannot issue a zero-value invoice");
         Invoice invoice=new Invoice(company,customer,order,repair,
             "INV-"+UUID.randomUUID().toString().replace("-","").substring(0,20).toUpperCase(Locale.ROOT),
-            subtotal,req.taxAmount());
+            subtotal,req.taxAmount(),req.discountType(),req.discountValue());
         if (repair != null) {
             BigDecimal totalPartCost = repairParts.findByRepair_IdOrderByIdAsc(repair.getId()).stream()
                 .map(p -> p.getUnitCostPrice().multiply(BigDecimal.valueOf(p.getQuantity())))
@@ -207,13 +211,14 @@ public class FinanceService {
         Company c=access.requireActiveCompany(companyId);
         SalesSummaryView sales=orderService.salesSummary(companyId,email);
         RepairProfitSummaryView repair=repairService.profitSummary(companyId,email);
-        BigDecimal repairRevenue=repair.laborRevenue().add(repair.partsRevenue());
+        // Discount already accounted for in the same repair summary used by the repair workspace.
+        BigDecimal repairRevenue=repair.laborRevenue().add(repair.partsRevenue()).subtract(repair.discounts());
         BigDecimal manualRevenue=ZERO,manualCost=ZERO;
         BigDecimal paidManualSales=ZERO,unpaidManualSales=ZERO,unknownManualSales=ZERO;
         for (ManualSale recorded:manualSales.findByCompany_IdOrderByPurchaseDateDescIdDesc(companyId)) {
             BigDecimal qty=BigDecimal.valueOf(recorded.getQuantity());
-            BigDecimal amount=recorded.getUnitSellingPrice().multiply(qty);
-            manualRevenue=manualRevenue.add(amount);
+            BigDecimal amount=recorded.getTotalSellingPrice();
+            manualRevenue=manualRevenue.add(recorded.getTotalSellingPrice());
             manualCost=manualCost.add(recorded.getUnitCostPrice().multiply(qty));
             switch (recorded.getPaymentStatus()) {
                 case PAID -> paidManualSales=paidManualSales.add(amount);
@@ -329,7 +334,8 @@ public class FinanceService {
             i.getCompany().getCurrencyCode(),i.getIssuedAt(),i.getDueAt(),
             i.getCompany().getName(),i.getCompany().getAddress(),i.getCompany().getEmail(),i.getCompany().getPhone(),
             invoiceLines.findByInvoice_IdOrderByIdAsc(i.getId()).stream().map(InvoiceLineView::from).toList(),
-            all.stream().map(PaymentView::from).toList());
+            all.stream().map(PaymentView::from).toList(),
+            i.getDiscountType(),i.getDiscountValue(),i.getDiscountAmount());
     }
     private ResponseStatusException bad(String msg){return new ResponseStatusException(HttpStatus.BAD_REQUEST,msg);}
     private ResponseStatusException conflict(String msg){return new ResponseStatusException(HttpStatus.CONFLICT,msg);}

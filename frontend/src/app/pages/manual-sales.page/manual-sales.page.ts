@@ -38,6 +38,10 @@ interface ManualSale {
   unitCostPrice: number;
   totalCostPrice: number;
   grossProfit: number;
+  subtotalBeforeDiscount: number;
+  discountType: 'NONE' | 'PERCENT' | 'FIXED';
+  discountValue: number;
+  discountAmount: number;
   currencyCode: string;
   recordedAt: string;
   paymentStatus: 'PAID' | 'UNPAID' | 'UNKNOWN';
@@ -74,6 +78,8 @@ export class ManualSalesPage {
   quantity: number | null = 1;
   purchaseDate = ''; // Blank = the backend's current UTC date.
   paymentStatus: '' | 'PAID' | 'UNPAID' = ''; // Require explicit confirmation.
+  discountType: 'NONE' | 'PERCENT' | 'FIXED' = 'NONE';
+  discountValue: number = 0;
   readonly settlingId = signal<number | null>(null);
   search = '';
   // Date inputs use ISO UTC dates, matching the backend's purchase-date convention.
@@ -167,13 +173,29 @@ export class ManualSalesPage {
         ? !!this.customerName.trim() && this.customerName.trim().length <= 150
         : this.selectedCustomerUserId != null && !!this.selectedRegisteredCustomer()) &&
       typeof this.quantity === 'number' && Number.isInteger(this.quantity) &&
-      this.quantity > 0 && this.quantity <= product.stockQuantity &&
+      this.quantity > 0 && this.quantity <= product.stockQuantity && this.validDiscount() &&
       (this.paymentStatus === 'PAID' || this.paymentStatus === 'UNPAID') && !this.saving();
   }
-  saleTotal(): number {
+  saleSubtotal(): number {
     const product = this.chosenProduct();
-    return product && this.quantity && this.quantity > 0 ? product.effectivePrice * this.quantity : 0;
+    return product && this.quantity && this.quantity > 0 ? Math.round(product.effectivePrice * this.quantity * 100) / 100 : 0;
   }
+  saleDiscount(): number {
+    const subtotal = this.saleSubtotal();
+    const value = Number(this.discountValue);
+    if (!Number.isFinite(value) || value < 0) return 0;
+    return this.discountType === 'PERCENT'
+      ? Math.round((subtotal * value / 100 + Number.EPSILON) * 100) / 100
+      : this.discountType === 'FIXED' ? value : 0;
+  }
+  validDiscount(): boolean {
+    const value = Number(this.discountValue);
+    return Number.isFinite(value) && value >= 0 && Math.abs(Math.round(value * 100) - value * 100) < 1e-7 &&
+      (this.discountType !== 'NONE' || value === 0) &&
+      (this.discountType !== 'PERCENT' || value <= 100) &&
+      this.saleDiscount() <= this.saleSubtotal();
+  }
+  saleTotal(): number { return Math.round((this.saleSubtotal() - this.saleDiscount()) * 100) / 100; }
   saleCost(): number {
     const product = this.chosenProduct();
     return product && this.quantity && this.quantity > 0 ? product.costPrice * this.quantity : 0;
@@ -269,7 +291,9 @@ export class ManualSalesPage {
       itemId: this.selectedItemId,
       quantity: this.quantity,
       purchaseDate: this.purchaseDate || null,
-      paymentStatus: this.paymentStatus
+      paymentStatus: this.paymentStatus,
+      discountType: this.discountType,
+      discountValue: this.discountType === 'NONE' ? 0 : this.discountValue
     }).subscribe({
       next: result => {
         this.saving.set(false);
@@ -280,6 +304,7 @@ export class ManualSalesPage {
         this.quantity = 1;
         this.purchaseDate = '';
         this.paymentStatus = '';
+        this.discountType = 'NONE'; this.discountValue = 0;
         this.loadHistory(companyId); // Keep metrics and history consistent with the applied range.
         this.loadProducts(companyId);
       },
@@ -328,7 +353,7 @@ export class ManualSalesPage {
     const error = raw as HttpErrorResponse;
     if (error?.status === 409) return this.lang.t('Insufficient stock or product unavailable. Refresh and try again.');
     if (error?.status === 403 || error?.status === 404) return this.lang.t('Only this company owner or manager can record sales.');
-    if (error?.status === 400) return this.lang.t('Check the customer account or name, product, quantity, and date.');
+    if (error?.status === 400) return this.lang.t('Check the customer, product, quantity, date, and discount.');
     return this.lang.t(fallback);
   }
 }

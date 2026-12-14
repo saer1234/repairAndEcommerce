@@ -1,6 +1,8 @@
 package com.repairmanagement.repairproject.sales;
 
 import com.repairmanagement.repairproject.company.Company;
+import com.repairmanagement.repairproject.finance.DiscountCalculator;
+import com.repairmanagement.repairproject.finance.DiscountType;
 import com.repairmanagement.repairproject.inventory.Item;
 import com.repairmanagement.repairproject.user.User;
 import jakarta.persistence.*;
@@ -49,6 +51,17 @@ public class ManualSale {
     @Column(name = "unit_selling_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitSellingPrice;
 
+    @Enumerated(EnumType.STRING)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
+    @Column(name = "discount_type", nullable = false, length = 12)
+    private DiscountType discountType = DiscountType.NONE;
+
+    @Column(name = "discount_value", nullable = false, precision = 12, scale = 2)
+    private BigDecimal discountValue = new BigDecimal("0.00");
+
+    @Column(name = "discount_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal discountAmount = new BigDecimal("0.00");
+
     @Column(name = "unit_cost_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitCostPrice;
 
@@ -84,6 +97,14 @@ public class ManualSale {
     public ManualSale(Company company, Item item, User recordedBy, String customerName,
                       User customerUser, int quantity, LocalDate purchaseDate,
                       ManualSalePaymentStatus paymentStatus) {
+        this(company, item, recordedBy, customerName, customerUser, quantity, purchaseDate,
+            paymentStatus, null, null);
+    }
+
+    public ManualSale(Company company, Item item, User recordedBy, String customerName,
+                      User customerUser, int quantity, LocalDate purchaseDate,
+                      ManualSalePaymentStatus paymentStatus, DiscountType discountType,
+                      BigDecimal discountValue) {
         this.customerUser = customerUser;
         this.paymentStatus = java.util.Objects.requireNonNull(paymentStatus, "paymentStatus");
         if (paymentStatus == ManualSalePaymentStatus.PAID) {
@@ -97,6 +118,10 @@ public class ManualSale {
         this.itemSkuSnapshot = item.getSku();
         this.quantity = quantity;
         this.unitSellingPrice = item.getEffectiveSellingPrice();
+        this.discountType = discountType == null ? DiscountType.NONE : discountType;
+        this.discountValue = discountValue == null ? new BigDecimal("0.00") : discountValue;
+        this.discountAmount = DiscountCalculator.amount(this.discountType, this.discountValue,
+            this.unitSellingPrice.multiply(BigDecimal.valueOf(quantity)));
         this.unitCostPrice = item.getCostPrice();
         this.currencyCode = company.getCurrencyCode();
         this.purchaseDate = purchaseDate;
@@ -115,6 +140,13 @@ public class ManualSale {
     public String getItemSkuSnapshot() { return itemSkuSnapshot; }
     public int getQuantity() { return quantity; }
     public BigDecimal getUnitSellingPrice() { return unitSellingPrice; }
+    public DiscountType getDiscountType() { return discountType; }
+    public BigDecimal getDiscountValue() { return discountValue; }
+    public BigDecimal getDiscountAmount() { return discountAmount; }
+    public BigDecimal getSubtotalBeforeDiscount() {
+        return unitSellingPrice.multiply(BigDecimal.valueOf(quantity));
+    }
+    public BigDecimal getTotalSellingPrice() { return getSubtotalBeforeDiscount().subtract(discountAmount); }
     public BigDecimal getUnitCostPrice() { return unitCostPrice; }
     public String getCurrencyCode() { return currencyCode; }
     public LocalDate getPurchaseDate() { return purchaseDate; }

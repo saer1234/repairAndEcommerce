@@ -9,6 +9,7 @@ export interface RepairInvoiceReport {
   companyName:string;companyAddress:string|null;companyEmail:string|null;companyPhone:string|null;
   currencyCode:string;issuedAt:string|null;dueAt:string|null;
   subtotal:number;taxAmount:number;totalAmount:number;items:RepairInvoiceLine[];
+  discountType:'NONE'|'PERCENT'|'FIXED';discountValue:number;discountAmount:number;
 }
 export interface RepairInvoiceInternalReport {
   invoice:RepairInvoiceReport;laborCost:number;partsCost:number;

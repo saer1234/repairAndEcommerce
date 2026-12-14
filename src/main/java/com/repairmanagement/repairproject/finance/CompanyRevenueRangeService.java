@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class CompanyRevenueRangeService {
+    private final InvoiceRepository invoices;
     private final InventoryAccess access;
     private final ManualSaleRepository manualSales;
     private final CustomerOrderRepository orders;
@@ -22,7 +23,8 @@ public class CompanyRevenueRangeService {
     private final RepairPartRepository parts;
     public CompanyRevenueRangeService(InventoryAccess access, CustomerOrderRepository orders,
        OrderItemRepository orderItems, RepairRequestRepository repairs, RepairPartRepository parts,
-       ManualSaleRepository manualSales) {
+       ManualSaleRepository manualSales, InvoiceRepository invoices) {
+        this.invoices=invoices;
         this.access=access; this.orders=orders; this.orderItems=orderItems; this.repairs=repairs; this.parts=parts;
         this.manualSales=manualSales;
     }
@@ -51,10 +53,10 @@ public class CompanyRevenueRangeService {
         }
         for (ManualSale sale:manualSales.findByCompany_IdAndPurchaseDateBetween(companyId,from,to)) {
             BigDecimal quantity=BigDecimal.valueOf(sale.getQuantity());
-            product=product.add(sale.getUnitSellingPrice().multiply(quantity));
+            product=product.add(sale.getTotalSellingPrice());
             productCosts=productCosts.add(sale.getUnitCostPrice().multiply(quantity));
             // Classified by sale purchase date, NOT by the date payment was received.
-            BigDecimal amount=sale.getUnitSellingPrice().multiply(quantity);
+            BigDecimal amount=sale.getTotalSellingPrice();
             switch (sale.getPaymentStatus()) {
                 case PAID -> paidManualSales=paidManualSales.add(amount);
                 case UNPAID -> unpaidManualSales=unpaidManualSales.add(amount);
@@ -64,7 +66,12 @@ public class CompanyRevenueRangeService {
         var completedRepairs=repairs.findByCompany_IdAndStatusInAndCompletedAtGreaterThanEqualAndCompletedAtLessThan(
             companyId,List.of(RepairStatus.COMPLETED,RepairStatus.DELIVERED),start,end);
         for (RepairRequest r:completedRepairs) {
-            repair=repair.add(r.getLaborCharge());
+            // An invoice's discount is reflected in recognized repair revenue once,
+            // using the repair completion date (not the invoice creation date).
+            BigDecimal invoiceDiscount = invoices.findByCompany_IdAndRepair_Id(companyId,r.getId())
+                .filter(i -> i.getStatus()!=InvoiceStatus.VOID)
+                .map(Invoice::getDiscountAmount).orElse(BigDecimal.ZERO);
+            repair=repair.add(r.getLaborCharge()).subtract(invoiceDiscount);
             repairCosts=repairCosts.add(r.getLaborCost());
             for (RepairPart part:parts.findByRepair_IdOrderByIdAsc(r.getId())) {
                 BigDecimal quantity=BigDecimal.valueOf(part.getQuantity());

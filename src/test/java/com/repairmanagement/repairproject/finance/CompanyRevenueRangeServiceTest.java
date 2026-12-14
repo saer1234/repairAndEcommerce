@@ -22,6 +22,7 @@ class CompanyRevenueRangeServiceTest {
     var repairs=mock(RepairRequestRepository.class);
     var parts=mock(RepairPartRepository.class);
     var manualSales=mock(ManualSaleRepository.class);
+    var invoices=mock(InvoiceRepository.class);
     var shop=new Company("Repair",null,null,null,"USD");
     var customer=new User("Client","a@example.com","hash",null);
     var order=new CustomerOrder(shop,customer,"ORD-A",new BigDecimal("100.00"));
@@ -50,7 +51,7 @@ class CompanyRevenueRangeServiceTest {
         new BigDecimal("10.00"),new BigDecimal("40.00"),10);
     var walkIn=new ManualSale(shop,walkInItem,customer,"Walk-in buyer",2,LocalDate.now());
     when(manualSales.findByCompany_IdAndPurchaseDateBetween(eq(1L),any(),any())).thenReturn(List.of(walkIn));
-    var service=new CompanyRevenueRangeService(access,orders,items,repairs,parts,manualSales);
+    var service=new CompanyRevenueRangeService(access,orders,items,repairs,parts,manualSales,invoices);
     var result=service.report(1L,LocalDate.now().minusDays(7),LocalDate.now(),"manager@example.com");
     assertEquals(new BigDecimal("180.00"),result.productRevenue());
     assertEquals(new BigDecimal("10.00"),result.deliveryFees());
@@ -60,6 +61,16 @@ class CompanyRevenueRangeServiceTest {
     assertEquals(new BigDecimal("156.00"),result.grossProfit()); // excludes 10 delivery fees
     assertEquals(new BigDecimal("80.00"), result.unconfirmedManualSales());
     assertEquals(BigDecimal.ZERO, result.unpaidManualSales());
-    verify(access).requireManager(1L,"manager@example.com");
+    // The same completed repair should contribute less revenue after invoicing with a discount.
+    var discountedInvoice=mock(Invoice.class);
+    when(discountedInvoice.getStatus()).thenReturn(InvoiceStatus.ISSUED);
+    when(discountedInvoice.getDiscountAmount()).thenReturn(new BigDecimal("10.00"));
+    when(invoices.findByCompany_IdAndRepair_Id(1L,8L))
+        .thenReturn(java.util.Optional.of(discountedInvoice));
+    var withDiscount=service.report(1L,LocalDate.now().minusDays(7),LocalDate.now(),"manager@example.com");
+    assertEquals(new BigDecimal("50.00"),withDiscount.repairRevenue());
+    assertEquals(new BigDecimal("240.00"),withDiscount.totalRevenue());
+    assertEquals(new BigDecimal("146.00"),withDiscount.grossProfit());
+    verify(access,atLeastOnce()).requireManager(1L,"manager@example.com");
   }
 }

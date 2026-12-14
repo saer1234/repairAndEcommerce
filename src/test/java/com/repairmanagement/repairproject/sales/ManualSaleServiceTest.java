@@ -203,6 +203,31 @@ class ManualSaleServiceTest {
             service.markPaid(12L, 91L, "manager@example.com")).getStatusCode());
     }
 
+    @Test void percentageDiscountReducesRevenueAndProfitNotInventoryCost() {
+        var request = new CreateManualSaleRequest("Walk-in buyer", null, 33L, 2,
+            LocalDate.of(2026, 11, 10), ManualSalePaymentStatus.PAID,
+            com.repairmanagement.repairproject.finance.DiscountType.PERCENT,
+            new BigDecimal("10.00"));
+        ManualSaleView view=service.record(12L,request,"manager@example.com");
+        assertEquals(new BigDecimal("120.00"),view.subtotalBeforeDiscount());
+        assertEquals(new BigDecimal("12.00"),view.discountAmount());
+        assertEquals(new BigDecimal("108.00"),view.totalSellingPrice());
+        assertEquals(new BigDecimal("50.00"),view.totalCostPrice());
+        assertEquals(new BigDecimal("58.00"),view.grossProfit());
+        assertEquals(3,item.getStockQuantity());
+    }
+
+    @Test void invalidDiscountDoesNotDeductStock() {
+        var request=new CreateManualSaleRequest("Client",null,33L,1,null,
+            ManualSalePaymentStatus.PAID,
+            com.repairmanagement.repairproject.finance.DiscountType.FIXED,
+            new BigDecimal("1000.00"));
+        assertEquals(HttpStatus.BAD_REQUEST,assertThrows(ResponseStatusException.class,()->
+            service.record(12L,request,"manager@example.com")).getStatusCode());
+        assertEquals(5,item.getStockQuantity());
+        verify(sales,never()).saveAndFlush(any());
+    }
+
     @Test void markPaidEnforcesCompanyScopeAndManagerRole() {
         when(sales.lockForPaymentUpdate(12L, 91L)).thenReturn(Optional.empty());
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class, () ->

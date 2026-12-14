@@ -24,6 +24,7 @@
           </tr>}</tbody>
         </table></div>
         <div class="invoice-totals"><p>Subtotal <strong>{{inv.subtotal | number:'1.2-2'}} {{inv.currencyCode}}</strong></p>
+          <p>Discount {{ inv.discountType === 'PERCENT' ? '(' + inv.discountValue + '%)' : '' }} <strong>−{{inv.discountAmount | number:'1.2-2'}} {{inv.currencyCode}}</strong></p>
           <p>Tax <strong>{{inv.taxAmount | number:'1.2-2'}} {{inv.currencyCode}}</strong></p>
           <p class="invoice-total">Total <strong>{{inv.totalAmount | number:'1.2-2'}} {{inv.currencyCode}}</strong></p>
         </div>
@@ -46,7 +47,28 @@
         <div class="repair-action-box">
           <p class="muted">No invoice for this repair yet. Before issuing, save the technician's diagnosis, work performed, and labor charges.</p>
           <label>Tax amount ({{currency()}})<input type="number" min="0" step="0.01" [(ngModel)]="taxAmount" /></label>
-          <button type="button" class="primary" [disabled]="busy()" (click)="create()">Create draft repair invoice</button>
+          <label>Discount type
+            <select [(ngModel)]="discountType" (ngModelChange)="discountValue=0">
+              <option value="NONE">No discount</option><option value="PERCENT">Percentage (%)</option>
+              <option value="FIXED">Fixed amount</option>
+            </select>
+          </label>
+          @if(discountType !== 'NONE'){
+            <label>{{discountType === 'PERCENT' ? 'Discount (%)' : 'Discount amount (' + currency() + ')'}}
+              <input type="number" min="0" [max]="discountType === 'PERCENT' ? 100 : (repairSubtotal() ?? 0)"
+                     step="0.01" [(ngModel)]="discountValue" />
+            </label>
+          }
+          @if(repairSubtotal() !== null){
+            <div class="invoice-totals">
+              <p>Subtotal <strong>{{repairSubtotal() | number:'1.2-2'}} {{currency()}}</strong></p>
+              <p>Discount <strong>−{{discountAmount() | number:'1.2-2'}} {{currency()}}</strong></p>
+              <p>Tax <strong>{{taxAmount | number:'1.2-2'}} {{currency()}}</strong></p>
+              <p class="invoice-total">Estimated total <strong>{{(repairSubtotal()! - discountAmount() + taxAmount) | number:'1.2-2'}} {{currency()}}</strong></p>
+            </div>
+          }
+          @if(!validDiscount()) {<p class="error">Discount cannot exceed the subtotal or 100%.</p>}
+          <button type="button" class="primary" [disabled]="busy() || !validDiscount() || repairSubtotal()===null || repairSubtotal()! - discountAmount() + taxAmount<=0" (click)="create()">Create draft repair invoice</button>
         </div>
       } @else if(!manager) {
         <p class="muted">The repair invoice will appear once the company issues it.</p>

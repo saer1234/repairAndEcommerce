@@ -77,6 +77,7 @@ export interface RepairProfitSummary {
   companyId: number; currencyCode: string; completedOrDeliveredRepairs: number;
   laborRevenue: number; partsRevenue: number; laborCost: number; partsCost: number;
   estimatedGrossProfit: number;
+  discounts?: number;
 }
 
 export interface Finance { currencyCode:string; completedSalesRevenue:number; completedRepairRevenue:number; grossProfit:number; estimatedOperatingResultBeforeTax:number; cashCollectedIncludingTax:number; unpaidIssuedInvoices:number; paidManualSales:number; unpaidManualSales:number; unconfirmedManualSales:number; }

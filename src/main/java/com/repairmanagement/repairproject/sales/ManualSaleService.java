@@ -112,10 +112,15 @@ public class ManualSaleService {
         if (item.getStockQuantity() < request.quantity()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough stock for this sale");
         }
+        // Reject invalid discounts before changing inventory, not after.
+        com.repairmanagement.repairproject.finance.DiscountCalculator.amount(
+            request.discountType(), request.discountValue(),
+            item.getEffectiveSellingPrice().multiply(java.math.BigDecimal.valueOf(request.quantity())));
         item.setStockQuantity(item.getStockQuantity() - request.quantity());
         ManualSale sale = sales.saveAndFlush(new ManualSale(company, item, staff,
             customerName, registeredCustomer, request.quantity(), date,
-            request.paymentStatus() == null ? ManualSalePaymentStatus.UNKNOWN : request.paymentStatus()));
+            request.paymentStatus() == null ? ManualSalePaymentStatus.UNKNOWN : request.paymentStatus(),
+            request.discountType(), request.discountValue()));
         movements.save(new StockMovement(item, staff, MovementType.SALE,
             -request.quantity(), "Manual sale #" + sale.getId()));
         return ManualSaleView.of(sale);

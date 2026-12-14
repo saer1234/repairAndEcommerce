@@ -1,6 +1,9 @@
 package com.repairmanagement.repairproject.repair;
 
 import com.repairmanagement.repairproject.company.*;
+import com.repairmanagement.repairproject.finance.Invoice;
+import com.repairmanagement.repairproject.finance.InvoiceRepository;
+import com.repairmanagement.repairproject.finance.InvoiceStatus;
 import com.repairmanagement.repairproject.inventory.*;
 import com.repairmanagement.repairproject.user.*;
 import java.math.BigDecimal;
@@ -25,6 +28,7 @@ public class RepairService {
         RepairStatus.CANCELLED, Set.of()
     );
 
+    private final InvoiceRepository invoices;
     private final RepairRequestRepository repairs;
     private final RepairPartRepository repairParts;
     private final RepairUpdateRepository repairUpdates;
@@ -38,7 +42,9 @@ public class RepairService {
     public RepairService(RepairRequestRepository repairs, RepairPartRepository repairParts,
                          RepairUpdateRepository repairUpdates, ItemRepository items,
                          StockMovementRepository stockMovements, CompanyMemberRepository companyMembers,
-                         UserRepository users, UserService userService, InventoryAccess access) {
+                         UserRepository users, UserService userService, InventoryAccess access,
+                         InvoiceRepository invoices) {
+        this.invoices = invoices;
         this.repairs = repairs;
         this.repairParts = repairParts;
         this.repairUpdates = repairUpdates;
@@ -287,8 +293,13 @@ public class RepairService {
             List.of(RepairStatus.COMPLETED, RepairStatus.DELIVERED));
         BigDecimal laborRevenue = BigDecimal.ZERO, partsRevenue = BigDecimal.ZERO;
         BigDecimal laborCost = BigDecimal.ZERO, partsCost = BigDecimal.ZERO;
+        BigDecimal discounts = BigDecimal.ZERO;
         // Sum one time per repair: delivered is a later state of completed, not a second repair.
         for (RepairRequest repair : finalized) {
+            // Discount saved on repair invoice lowers recognized revenue and gross profit.
+            discounts = discounts.add(invoices.findByCompany_IdAndRepair_Id(companyId, repair.getId())
+                .filter(i -> i.getStatus() != InvoiceStatus.VOID)
+                .map(Invoice::getDiscountAmount).orElse(BigDecimal.ZERO));
             laborRevenue = laborRevenue.add(repair.getLaborCharge());
             laborCost = laborCost.add(repair.getLaborCost());
             for (RepairPart part : repairParts.findByRepair_IdOrderByIdAsc(repair.getId())) {
@@ -297,9 +308,9 @@ public class RepairService {
                 partsCost = partsCost.add(part.getUnitCostPrice().multiply(quantity));
             }
         }
-        BigDecimal gross = laborRevenue.add(partsRevenue).subtract(laborCost).subtract(partsCost);
+        BigDecimal gross = laborRevenue.add(partsRevenue).subtract(laborCost).subtract(partsCost).subtract(discounts);
         return new RepairProfitSummaryView(companyId, company.getCurrencyCode(), finalized.size(),
-            laborRevenue, partsRevenue, laborCost, partsCost, gross);
+            laborRevenue, partsRevenue, laborCost, partsCost, gross, discounts);
     }
 
     /** A customer may view all of their own repairs, even across multiple companies. */

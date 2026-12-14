@@ -22,6 +22,10 @@ public class Invoice {
     @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable=false,length=25) private InvoiceStatus status=InvoiceStatus.DRAFT;
     @Column(nullable=false,precision=12,scale=2) private BigDecimal subtotal;
+    @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name="discount_type", nullable=false, length=12) private DiscountType discountType=DiscountType.NONE;
+    @Column(name="discount_value", nullable=false, precision=12, scale=2) private BigDecimal discountValue=new BigDecimal("0.00");
+    @Column(name="discount_amount", nullable=false, precision=12, scale=2) private BigDecimal discountAmount=new BigDecimal("0.00");
     @Column(name="tax_amount",nullable=false,precision=12,scale=2) private BigDecimal taxAmount;
     @Column(name="total_amount",nullable=false,precision=12,scale=2) private BigDecimal totalAmount;
     @Column(name="repair_technician_snapshot", length=150) private String repairTechnicianSnapshot;
@@ -36,8 +40,16 @@ public class Invoice {
     protected Invoice() {}
     public Invoice(Company company,User customer,CustomerOrder order,RepairRequest repair,String invoiceNumber,
                    BigDecimal subtotal,BigDecimal taxAmount) {
+        this(company, customer, order, repair, invoiceNumber, subtotal, taxAmount, null, null);
+    }
+    public Invoice(Company company,User customer,CustomerOrder order,RepairRequest repair,String invoiceNumber,
+                   BigDecimal subtotal,BigDecimal taxAmount,DiscountType discountType,BigDecimal discountValue) {
         this.company=company;this.customer=customer;this.order=order;this.repair=repair;this.invoiceNumber=invoiceNumber;
-        this.subtotal=subtotal;this.taxAmount=taxAmount;this.totalAmount=subtotal.add(taxAmount);
+        this.discountType=discountType==null?DiscountType.NONE:discountType;
+        this.discountValue=discountValue==null?new BigDecimal("0.00"):discountValue;
+        this.discountAmount=DiscountCalculator.amount(this.discountType,this.discountValue,subtotal);
+        this.subtotal=subtotal;this.taxAmount=taxAmount;
+        this.totalAmount=subtotal.subtract(this.discountAmount).add(taxAmount);
         if (repair != null) {
             this.repairTechnicianSnapshot = repair.getAssignedEmployee() == null ? null : repair.getAssignedEmployee().getFullName();
             this.repairDiagnosisSnapshot = repair.getDiagnosis();
@@ -67,6 +79,9 @@ public class Invoice {
     public String getInvoiceNumber(){return invoiceNumber;}
     public InvoiceStatus getStatus(){return status;}
     public BigDecimal getSubtotal(){return subtotal;}
+    public DiscountType getDiscountType(){return discountType;}
+    public BigDecimal getDiscountValue(){return discountValue;}
+    public BigDecimal getDiscountAmount(){return discountAmount;}
     public BigDecimal getTaxAmount(){return taxAmount;}
     public BigDecimal getTotalAmount(){return totalAmount;}
     public LocalDateTime getIssuedAt(){return issuedAt;}

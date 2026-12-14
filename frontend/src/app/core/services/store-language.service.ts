@@ -3,6 +3,17 @@ import { Injectable, signal } from '@angular/core';
 export type StoreLanguage = 'en' | 'ar';
 
 const AR: Record<string, string> = {
+  'Discount type': 'نوع الخصم',
+  'No discount': 'بدون خصم',
+  'Percentage (%)': 'نسبة مئوية (%)',
+  'Fixed amount': 'مبلغ ثابت',
+  'Discount (%)': 'الخصم (%)',
+  'Discount amount': 'قيمة الخصم',
+  'Discount': 'الخصم',
+  'Subtotal before discount': 'الإجمالي قبل الخصم',
+  'Discount must be valid and cannot exceed the sale subtotal.': 'يجب أن يكون الخصم صالحاً وألا يتجاوز مجموع البيع.',
+  'Check the customer, product, quantity, date, and discount.': 'تحقق من العميل والمنتج والكمية والتاريخ والخصم.',
+
   'Payment status': 'حالة الدفع',
   'Paid': 'مدفوع',
   'Unpaid': 'غير مدفوع',

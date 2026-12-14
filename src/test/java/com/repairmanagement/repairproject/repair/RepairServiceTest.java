@@ -45,7 +45,7 @@ class RepairServiceTest {
         userService = mock(UserService.class);
         access = mock(InventoryAccess.class);
         service = new RepairService(repairs, parts, updates, items, movements, members,
-            users, userService, access);
+            users, userService, access, mock(com.repairmanagement.repairproject.finance.InvoiceRepository.class));
         company = new Company("Company One", null, null, null, "EUR");
         ReflectionTestUtils.setField(company, "id", 1L);
         customer = new User("Customer", "customer@example.com", "hash", null, PlatformRole.CLIENT);

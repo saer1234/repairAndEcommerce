@@ -109,6 +109,24 @@
           </label>
         </div>
         <p class="muted tiny">{{ lang.t('Leave the date blank to use today (UTC).') }}</p>
+        <div class="sale-discount-input">
+          <label>{{ lang.t('Discount type') }}
+            <select name="discountType" [(ngModel)]="discountType" (ngModelChange)="discountValue=0">
+              <option value="NONE">{{ lang.t('No discount') }}</option>
+              <option value="PERCENT">{{ lang.t('Percentage (%)') }}</option>
+              <option value="FIXED">{{ lang.t('Fixed amount') }}</option>
+            </select>
+          </label>
+          @if (discountType !== 'NONE') {
+            <label>{{ discountType === 'PERCENT' ? lang.t('Discount (%)') : lang.t('Discount amount') }}
+              <input type="number" name="discountValue" [(ngModel)]="discountValue" required
+                     min="0" [max]="discountType === 'PERCENT' ? 100 : saleSubtotal()" step="0.01" />
+            </label>
+          }
+          @if (!validDiscount()) {
+            <p class="error" role="alert">{{ lang.t('Discount must be valid and cannot exceed the sale subtotal.') }}</p>
+          }
+        </div>
         <fieldset class="sale-customer-choice sale-payment-choice">
           <legend>{{ lang.t('Payment status') }} *</legend>
           <div class="sale-customer-options">
@@ -127,6 +145,10 @@
         </fieldset>
         @if (chosenProduct()) {
           <div class="sale-total-stack">
+            <div class="sale-total sale-total-cost"><span>{{ lang.t('Subtotal before discount') }}</span><strong>{{ saleSubtotal() | number:'1.2-2' }} {{ currency() }}</strong></div>
+            @if (discountType !== 'NONE') {
+              <div class="sale-total sale-discount-row"><span>{{ lang.t('Discount') }}{{ discountType === 'PERCENT' ? ' (' + discountValue + '%)' : '' }}</span><strong>−{{ saleDiscount() | number:'1.2-2' }} {{ currency() }}</strong></div>
+            }
             <div class="sale-total">
               <span>{{ lang.t('Estimated sale total') }}</span>
               <strong>{{ saleTotal() | number:'1.2-2' }} {{ currency() }}</strong>
@@ -184,7 +206,7 @@
           <table>
             <thead><tr>
               <th>{{ lang.t('Date') }}</th><th>{{ lang.t('Client name') }}</th>
-              <th>{{ lang.t('Product') }}</th><th>{{ lang.t('Quantity') }}</th><th>{{ lang.t('Total') }}</th>
+              <th>{{ lang.t('Product') }}</th><th>{{ lang.t('Quantity') }}</th><th>{{ lang.t('Discount') }}</th><th>{{ lang.t('Total') }}</th>
               <th>{{ lang.t('Cost of goods sold') }}</th><th>{{ lang.t('Gross profit') }}</th>
               <th>{{ lang.t('Payment status') }}</th><th>{{ lang.t('Action') }}</th>
             </tr></thead>
@@ -197,6 +219,9 @@
                   </td>
                   <td>{{ sale.itemName }}<small class="muted sale-record-id">{{ sale.itemSku }}</small></td>
                   <td>{{ sale.quantity }}</td>
+                  <td>{{ sale.discountAmount | number:'1.2-2' }} {{ sale.currencyCode }}
+                  @if (sale.discountType === 'PERCENT') { <small class="muted sale-record-id">{{ sale.discountValue }}%</small> }
+                  </td>
                   <td><strong>{{ sale.totalSellingPrice | number:'1.2-2' }}</strong> {{ sale.currencyCode }}</td>
                   <td>{{ sale.totalCostPrice | number:'1.2-2' }} {{ sale.currencyCode }}</td>
                   <td><strong [class.negative-profit]="sale.grossProfit < 0">{{ sale.grossProfit | number:'1.2-2' }}</strong> {{ sale.currencyCode }}</td>
