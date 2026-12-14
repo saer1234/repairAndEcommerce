@@ -82,7 +82,7 @@ class RepairInvoiceReportServiceTest {
         ReflectionTestUtils.setField(discounted,"id",23L);
         discounted.snapshotPartCost(new BigDecimal("30.00"));
         when(invoices.findByCompany_IdAndRepair_Id(10L,7L)).thenReturn(Optional.of(discounted));
-        assertEquals(new BigDecimal("100.00"),discounted.totalAmount());
+        assertEquals(new BigDecimal("100.00"),discounted.getTotalAmount());
         assertEquals(new BigDecimal("10.00"),service.internalReport(10L,7L,"manager@example.test").invoice().discountAmount());
         assertEquals(new BigDecimal("45.00"),service.internalReport(10L,7L,"manager@example.test").grossProfitBeforeTax());
     }
